@@ -14,6 +14,7 @@ import config as C
 BASE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE, "data")
 DEMO = "--demo" in sys.argv
+import intraday as I
 
 
 def load_universe():
@@ -529,6 +530,9 @@ def build_report(ctx):
     scan_note = (f'فُحص {S["nscan"]} سهماً من قائمة المقاصد. تُعرض فقط الإشارات التي مؤشرها «معتمد» أو «تحت المراقبة» '
                  f'وسيولتها كافية. أُخفيت {S["scan_hidden"]} إشارة لمؤشرات مرفوضة أو سيولة ضعيفة.')
 
+    # --- اللحظي
+    intra_html = I.render(S.get("intra"), {"fmt": fmt, "sgn": sgn, "bd": bd, "svg": svg_equity, "why": why})
+
     # --- التطهير
     prow = ""
     for code, name, pu in S["universe"]:
@@ -639,7 +643,7 @@ def build_report(ctx):
         "{{TODAYW}}": str(tw), "{{TODAYL}}": str(tl), "{{TODAYD}}": bd(last_day or "—"),
         "{{PEND}}": str(len(pend)),
         "{{BEST}}": STRATEGIES[best]["name"],
-        "{{MKT}}": mkt_html, "{{TODAY}}": today_html, "{{SCANCARDS}}": scan_cards, "{{SCANNOTE}}": scan_note, "{{PURROWS}}": prow, "{{NSTRAT}}": str(len(STRATEGIES)), "{{CARDS}}": cards, "{{LABCARDS}}": lab, "{{LIVEROWS}}": live_rows, "{{JROWS}}": jrows or
+        "{{MKT}}": mkt_html, "{{TODAY}}": today_html, "{{INTRA}}": intra_html, "{{SCANCARDS}}": scan_cards, "{{SCANNOTE}}": scan_note, "{{PURROWS}}": prow, "{{NSTRAT}}": str(len(STRATEGIES)), "{{CARDS}}": cards, "{{LABCARDS}}": lab, "{{LIVEROWS}}": live_rows, "{{JROWS}}": jrows or
             '<tr><td colspan="5" class="empty">يبدأ السجل من أول تشغيل، ويكبر يوماً بعد يوم</td></tr>',
         "{{STOCKS}}": stocks,
         "{{BASEEXP}}": sgn(base["expR"], 2), "{{BASEWIN}}": f'{base["win"]:.0f}%',
@@ -753,12 +757,33 @@ def main():
     scan_hidden = len(sig_scan_all) - len(scan_ok)
     print(f"  ▸ الماسح: {len(sig_scan_all)} إشارة، عُرض منها {len(scan_ok)}")
 
+    # طبقة اللحظي: شموع 5 دقائق (متأخرة ~15 دقيقة) -> 15 دقيقة، صفقات وهمية
+    ictx = None
+    try:
+        codes_all = list(frames.keys())
+        if DEMO:
+            f5 = I.demo_frames(codes_all[:40])
+        else:
+            fresh = I.fetch_5m(codes_all)
+            n_sh = I.store(fresh)
+            print(f"  ✓ لحظي: جُلبت شموع {len(fresh)} سهماً، حُدِّث {n_sh} ملف يومي")
+            f5 = I.load_store()
+        ictx = I.run(f5, names, stats, verdict)
+        if ictx and not DEMO:
+            import json
+            vj = {k: {"cls": v["verdict"][0], "txt": v["verdict"][1], "expR": float(v["oos"]["expR"]), "n": int(v["oos"]["n"])}
+                  for k, v in ictx["res"].items()}
+            os.makedirs(os.path.join(BASE, "data"), exist_ok=True)
+            json.dump(vj, open(os.path.join(BASE, "data", "intraday_verdicts.json"), "w", encoding="utf-8"), ensure_ascii=False)
+    except Exception as e:
+        print("  ! تعذّر تشغيل طبقة اللحظي:", e)
+
     j = seed_demo_journal(frames, names) if DEMO and not os.path.exists(journal_path()) else load_journal()
     j = update_journal(j, frames, names, sig_mine + scan_ok)
     j.to_csv(journal_path(), index=False, encoding="utf-8-sig")
 
     html = build_report({
-        "signals": display, "scan": scan_ok, "scan_hidden": scan_hidden, "nscan": len([c for c in frames if c in uni_codes]),
+        "intra": ictx, "signals": display, "scan": scan_ok, "scan_hidden": scan_hidden, "nscan": len([c for c in frames if c in uni_codes]),
         "nall": len(frames), "universe": universe, "uni_codes": uni_codes, "mkt": mkt_info, "verdicts": verdicts, "is": IS, "oos": OOS, "curves": curves,
         "split": split, "base": base, "journal": j, "frames": {c: frames[c] for c in mine if c in frames}, "names": names,
         "asof": str(asof.date()), "gen": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
