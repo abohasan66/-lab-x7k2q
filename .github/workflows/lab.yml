@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["lab.py", "intraday.py", "live.py", "config.py", "template.html", "universe.csv", ".github/workflows/lab.yml"]
+    paths: ["lab.py", "intraday.py", "hourly.py", "live.py", "config.py", "template.html", "universe.csv", ".github/workflows/lab.yml"]
 permissions:
   contents: write
   pages: write
