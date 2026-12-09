@@ -346,6 +346,11 @@ def load_journal():
 
 
 def update_journal(j, frames, names, today_signals):
+    # أعمدة النص تبقى object حتى لا يرفض pandas كتابة التاريخ في عمود فارغ (float)
+    for col in ("signal_date", "name", "strategy", "status", "closed_date"):
+        j[col] = j[col].astype(object)
+    for col in ("trigger", "stop", "target", "entry", "exit", "ret", "R"):
+        j[col] = pd.to_numeric(j[col], errors="coerce").astype(float)
     # إضافة إشارات اليوم (مرة واحدة لكل سهم ومؤشر وتاريخ)
     keys = set(zip(j["signal_date"].astype(str), j["code"].astype(str), j["strategy"]))
     for s in today_signals:
