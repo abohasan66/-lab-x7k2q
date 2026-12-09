@@ -298,9 +298,10 @@ def run(frames5, names, stats_fn, verdict_fn):
 def render(X, H):
     """H: دوال التنسيق من lab (fmt, sgn, bd, svg, why)."""
     fmt, sgn, bd, svg, why = H["fmt"], H["sgn"], H["bd"], H["svg"], H["why"]
+    STR = X.get("strats", ISTRAT) if X else ISTRAT
     if not X:
         return '<div class="empty big">لا توجد بيانات لحظية بعد. تُجمَّع شموع 5 دقائق من Yahoo كل يوم بعد الإغلاق.</div>'
-    head = (f'<p class="lead">شموع 15 دقيقة لـ {X["nstocks"]} سهماً، من {bd(str(X["first"].date()))} إلى {bd(str(X["last"].date()))} '
+    head = X.get("headtxt") or (f'<p class="lead">شموع 15 دقيقة لـ {X["nstocks"]} سهماً، من {bd(str(X["first"].date()))} إلى {bd(str(X["last"].date()))} '
             f'({X["days"]} يوماً). الاختبار: دخول بعد شمعتين من الإشارة (تأخر 15 دقيقة)، وقف 1×ATR وهدف 1.5×ATR أو الإغلاق، '
             f'وتكلفة {C.COST_PCT}%. المنطقة «حي» تبدأ من {bd(str(X["live0"].date()))}: صفقات وهمية لم تكن معروفة وقت بناء المؤشرات.</p>')
     if X["days"] < 100:
@@ -309,7 +310,7 @@ def render(X, H):
     cards = ""
     order = sorted(X["res"], key=lambda k: (-{"ok": 2, "watch": 1, "bad": 0}[X["res"][k]["verdict"][0]], -X["res"][k]["oos"]["expR"]))
     for key in order:
-        r, s = X["res"][key], ISTRAT[key]
+        r, s = X["res"][key], STR[key]
         vcls, vtxt = r["verdict"]
         def col(st):
             return (f'<td>{st["n"]}</td><td>{st["win"]:.0f}%</td><td>{sgn(st["expR"], 2, "R")}</td>')
@@ -320,7 +321,7 @@ def render(X, H):
   {svg(r["curve"], X["split"]) if r["curve"] else ""}
   <table class="tb"><thead><tr><th></th><th>صفقات</th><th>إصابة</th><th>متوسط R</th></tr></thead><tbody>
     <tr><td>بناء</td>{col(r["is"])}</tr><tr class="oos"><td>اختبار</td>{col(r["oos"])}</tr>
-    <tr><td>حي (وهمي)</td>{col(r["live"])}</tr></tbody></table>
+    <tr><td>حي (وهمي)</td>{col(r["live"])}</tr>{(f'<tr><td>اختبار بتكلفة {X["low"]}%</td>{col(r["oos_low"])}</tr>') if r.get("oos_low") else ""}</tbody></table>
 </article>'''
     b = X["base"]
     cards += f'<p class="lead">المعيار العشوائي (دخول بلا مؤشر بالخطة نفسها) في فترة الاختبار: متوسط {sgn(b["expR"], 2, "R")} على {b["n"]} صفقة. المؤشر لا يُعتدّ به إلا إن تفوّق عليه بوضوح.</p>'
@@ -330,7 +331,7 @@ def render(X, H):
         cls = "pos" if t["R"] > 0 else "neg"
         rs = {"stop": "وقف", "target": "هدف", "time": "إغلاق"}[t["reason"]]
         rows += (f'<tr><td>{bd(str(t["date"].date()))} {bd(t["time"])}</td><td>{X["names"].get(t["code"], t["code"])}</td>'
-                 f'<td>{ISTRAT[t["key"]]["name"]}</td><td>{bd(fmt(t["entry"]))}→{bd(fmt(t["exit"]))}</td>'
+                 f'<td>{STR[t["key"]]["name"]}</td><td>{bd(fmt(t["entry"]))}→{bd(fmt(t["exit"]))}</td>'
                  f'<td class="{cls}">{sgn(t["R"], 2, "R")}</td><td>{rs}</td><td class="mut">{live}</td></tr>')
     log = (f'<h2 class="sub">سجل الصفقات الوهمية (آخر {len(X["recent"])})</h2><div class="scroll"><table class="tb log"><thead><tr>'
            f'<th>الوقت</th><th>السهم</th><th>المؤشر</th><th>السعر</th><th>النتيجة</th><th>الخروج</th><th></th></tr></thead>'

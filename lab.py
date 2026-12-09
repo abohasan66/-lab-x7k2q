@@ -15,6 +15,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE, "data")
 DEMO = "--demo" in sys.argv
 import intraday as I
+import hourly as HR
 
 
 def load_universe():
@@ -537,6 +538,9 @@ def build_report(ctx):
 
     # --- اللحظي
     intra_html = I.render(S.get("intra"), {"fmt": fmt, "sgn": sgn, "bd": bd, "svg": svg_equity, "why": why})
+    _H = {"fmt": fmt, "sgn": sgn, "bd": bd, "svg": svg_equity, "why": why}
+    if S.get("hourly"):
+        intra_html += '<h2 class="sub">إطار الساعة (الأضمن حسب رأيك: صفقات أقل وحركة أكبر من التكلفة)</h2>' + I.render(S["hourly"], _H)
 
     # --- التطهير
     prow = ""
@@ -783,12 +787,22 @@ def main():
     except Exception as e:
         print("  ! تعذّر تشغيل طبقة اللحظي:", e)
 
+    # إطار الساعة (سنتان من شموع الساعة)
+    hctx = None
+    if not DEMO:
+        try:
+            h1 = HR.fetch_1h(list(frames.keys()))
+            print(f"  ✓ ساعة: جُلبت شموع {len(h1)} سهماً")
+            hctx = HR.run(h1, names, stats, verdict)
+        except Exception as e:
+            print("  ! تعذّر تشغيل إطار الساعة:", e)
+
     j = seed_demo_journal(frames, names) if DEMO and not os.path.exists(journal_path()) else load_journal()
     j = update_journal(j, frames, names, sig_mine + scan_ok)
     j.to_csv(journal_path(), index=False, encoding="utf-8-sig")
 
     html = build_report({
-        "intra": ictx, "signals": display, "scan": scan_ok, "scan_hidden": scan_hidden, "nscan": len([c for c in frames if c in uni_codes]),
+        "hourly": hctx, "intra": ictx, "signals": display, "scan": scan_ok, "scan_hidden": scan_hidden, "nscan": len([c for c in frames if c in uni_codes]),
         "nall": len(frames), "universe": universe, "uni_codes": uni_codes, "mkt": mkt_info, "verdicts": verdicts, "is": IS, "oos": OOS, "curves": curves,
         "split": split, "base": base, "journal": j, "frames": {c: frames[c] for c in mine if c in frames}, "names": names,
         "asof": str(asof.date()), "gen": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
