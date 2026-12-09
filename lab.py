@@ -104,6 +104,37 @@ def add_indicators(df):
     rs2 = wilder(delta.clip(lower=0), 2) / wilder((-delta).clip(lower=0), 2)
     d["RSI2"] = 100 - 100 / (1 + rs2)
     d["NEAR52"] = c / h.rolling(252).max()
+    # MACD (12, 26, 9)
+    ema12, ema26 = c.ewm(span=12, adjust=False).mean(), c.ewm(span=26, adjust=False).mean()
+    d["MACD"] = ema12 - ema26
+    d["MACDS"] = d["MACD"].ewm(span=9, adjust=False).mean()
+    # ADX و DI (14)
+    up, dn = h.diff(), -l.diff()
+    pdm = up.where((up > dn) & (up > 0), 0.0)
+    mdm = dn.where((dn > up) & (dn > 0), 0.0)
+    d["PDI"] = 100 * wilder(pdm, 14) / d["ATR"]
+    d["MDI"] = 100 * wilder(mdm, 14) / d["ATR"]
+    dx = 100 * (d["PDI"] - d["MDI"]).abs() / (d["PDI"] + d["MDI"])
+    d["ADX"] = wilder(dx.fillna(0), 14)
+    # OBV: رصيد الحجم التراكمي
+    d["OBV"] = (np.sign(delta).fillna(0) * v).cumsum()
+    d["OBVHH"] = d["OBV"].rolling(20).max().shift(1)
+    # Supertrend (10, 3)
+    atr10 = wilder(tr, 10)
+    hl2 = (h + l) / 2
+    ub, lb = (hl2 + 3 * atr10).values, (hl2 - 3 * atr10).values
+    cv = c.values
+    n = len(d)
+    fub, flb, dirn = np.full(n, np.nan), np.full(n, np.nan), np.zeros(n)
+    start = int(np.argmax(~np.isnan(ub))) if (~np.isnan(ub)).any() else n
+    for i in range(start, n):
+        if i == start:
+            fub[i], flb[i], dirn[i] = ub[i], lb[i], 1
+            continue
+        fub[i] = ub[i] if (ub[i] < fub[i - 1] or cv[i - 1] > fub[i - 1]) else fub[i - 1]
+        flb[i] = lb[i] if (lb[i] > flb[i - 1] or cv[i - 1] < flb[i - 1]) else flb[i - 1]
+        dirn[i] = 1 if cv[i] > fub[i - 1] else (-1 if cv[i] < flb[i - 1] else dirn[i - 1])
+    d["STDIR"] = dirn
     return d
 
 # ============================================================
@@ -148,6 +179,26 @@ CORE = {
         "rule": "متوسط 10 يتجاوز متوسط 30 بهامش 1% (يحذف الإشارات الضعيفة)، والإغلاق فوق متوسط 10. مستوحى من دراسة السوق السعودي.",
         "fn": lambda d: (d.SMA10 > d.SMA30 * 1.01) & (d.SMA10.shift(1) <= d.SMA30.shift(1) * 1.01) & (d.Close > d.SMA10),
     },
+    "macd": {
+        "name": "تقاطع MACD",
+        "rule": "خط MACD (12-26-9) يقطع خط الإشارة صعوداً اليوم، والإغلاق فوق متوسط 50. من أشهر مؤشرات الزخم (جيرالد أبل).",
+        "fn": lambda d: (d.MACD > d.MACDS) & (d.MACD.shift(1) <= d.MACDS.shift(1)) & (d.Close > d.SMA50),
+    },
+    "adx": {
+        "name": "قوة الاتجاه ADX",
+        "rule": "خط +DI يقطع خط -DI صعوداً اليوم بينما ADX فوق 20 أي أن هناك اتجاهاً حقيقياً لا تذبذباً (ويلدر).",
+        "fn": lambda d: (d.PDI > d.MDI) & (d.PDI.shift(1) <= d.MDI.shift(1)) & (d.ADX > 20),
+    },
+    "obv": {
+        "name": "تدفق السيولة OBV",
+        "rule": "رصيد الحجم التراكمي OBV يصنع أعلى قمة في 20 يوماً لأول مرة، والإغلاق فوق متوسطي 20 و50: السيولة تسبق السعر (غرانفيل).",
+        "fn": lambda d: (d.OBV > d.OBVHH) & (d.OBV.shift(1) <= d.OBVHH.shift(1)) & (d.Close > d.SMA20) & (d.Close > d.SMA50),
+    },
+    "supertrend": {
+        "name": "سوبرتريند",
+        "rule": "يتحول مؤشر سوبرتريند (10، ×3) من هابط إلى صاعد اليوم، والإغلاق فوق متوسط 50: يتبع الاتجاه بوقف متحرك على أساس ATR.",
+        "fn": lambda d: (d.STDIR == 1) & (d.STDIR.shift(1) == -1) & (d.Close > d.SMA50),
+    },
 }
 
 
@@ -158,7 +209,7 @@ def _council(d):
 
 STRATEGIES = {**CORE, "council": {
     "name": "مجلس المؤشرات",
-    "rule": f"يتفق {C.COUNCIL_MIN} مؤشرات أو أكثر من المؤشرات السبعة على السهم نفسه في اليوم نفسه. نقيس هل الاتفاق يرفع الدقة فعلاً.",
+    "rule": f"يتفق {C.COUNCIL_MIN} مؤشرات أو أكثر من المؤشرات الإحدى عشر على السهم نفسه في اليوم نفسه. نقيس هل الاتفاق يرفع الدقة فعلاً.",
     "fn": _council,
 }}
 
@@ -420,6 +471,25 @@ def svg_price(d, w=420, h=170):
 <line class="xh" y1="{T}" y2="{h-B}" x1="-10" x2="-10"/><circle class="dot" r="4" cx="-10" cy="-10"/></svg>'''
 
 
+def why(vcls, a, b):
+    """شرح الحكم بلغة بسيطة."""
+    if vcls == "ok":
+        return "اجتاز كل الشروط: ربح بعد التكلفة بثبات في فترة لم يرها، وصفقاته كافية."
+    r = []
+    if b["n"] < C.MIN_TRADES:
+        r.append(f"صفقاته قليلة ({b['n']}) فلا يمكن الحكم عليه")
+    if b["expR"] <= 0:
+        r.append("لم يربح بعد خصم التكلفة في فترة الاختبار")
+    elif b["pf"] < C.MIN_PROFIT_FACTOR:
+        r.append("ربحه ضعيف مقارنة بخسائره")
+    if b["expR"] > 0 and b["n"] >= C.MIN_TRADES and b["t"] < C.MIN_T_STAT:
+        r.append("نتيجته الإيجابية قد تكون صدفة")
+    if a["expR"] <= 0:
+        r.append("لم يربح في فترة البناء")
+    pre = "فيه أمل لكن لم يثبت: " if vcls == "watch" else "لا تعتمد عليه: "
+    return pre + "، ".join(r) + "."
+
+
 def build_report(ctx):
     S = ctx
     tpl = open(os.path.join(BASE, "template.html"), encoding="utf-8").read()
@@ -478,6 +548,7 @@ def build_report(ctx):
         lab += f'''<article class="strat-card">
   <header><h3>{s["name"]}</h3><span class="badge {vcls}"><i></i>{vtxt}</span></header>
   <p class="rule">{s["rule"]}</p>
+  <p class="why {vcls}">{why(vcls, a, b)}</p>
   {svg_equity(S["curves"][key], S["split"])}
   <table class="st">
    <thead><tr><th></th><td>فترة البناء</td><td>فترة الاختبار</td></tr></thead>
@@ -546,6 +617,18 @@ def build_report(ctx):
         mname = "تاسي" if m.get("src") == "tasi" else "مؤشر السوق (محسوب من الأسهم)"
         mkt_html = f'<div class="mkt bad">✕ {mname} تحت متوسط 50 ({bd(m["date"])}) — الفلتر أوقف إشارات الشراء. عدم الدخول قرار أيضاً.</div>'
     best = max(STRATEGIES, key=lambda k: S["oos"][k]["expR"])
+    nm, ns = len(S["signals"]), len(S["scan"])
+    nok = sum(1 for v in S["verdicts"].values() if v[0] == "ok")
+    if m is not None and not m["ok"]:
+        t_cls, t_head, t_sub = "bad", "لا دخول غداً", "السوق تحت متوسطه، والفلتر أوقف إشارات الشراء."
+    elif nm + ns:
+        nms = "، ".join(dict.fromkeys(x["name"] for x in (S["signals"] + S["scan"])))
+        t_cls, t_head, t_sub = "ok", f"{nm + ns} إشارة لجلسة الغد", nms
+    else:
+        t_cls, t_head, t_sub = "mut", "لا إشارات اليوم", "عدم الدخول قرار أيضاً."
+    t_foot = f"المؤشرات المعتمدة: {nok} من {len(STRATEGIES)}" + ("" if nok else " — لا تُنفَّذ إشارة قبل أن يثبت مؤشرها")
+    today_html = (f'<div class="tmr {t_cls}"><small>ماذا أفعل غداً؟</small><b>{t_head}</b>'
+                  f'<span>{t_sub}</span><em>{t_foot}</em></div>')
     rep = {
         "{{OWNER}}": C.OWNER, "{{LAB}}": C.LAB_NAME,
         "{{ASOF}}": bd(S["asof"]), "{{GEN}}": bd(S["gen"]),
@@ -556,7 +639,7 @@ def build_report(ctx):
         "{{TODAYW}}": str(tw), "{{TODAYL}}": str(tl), "{{TODAYD}}": bd(last_day or "—"),
         "{{PEND}}": str(len(pend)),
         "{{BEST}}": STRATEGIES[best]["name"],
-        "{{MKT}}": mkt_html, "{{SCANCARDS}}": scan_cards, "{{SCANNOTE}}": scan_note, "{{PURROWS}}": prow, "{{NSTRAT}}": str(len(STRATEGIES)), "{{CARDS}}": cards, "{{LABCARDS}}": lab, "{{LIVEROWS}}": live_rows, "{{JROWS}}": jrows or
+        "{{MKT}}": mkt_html, "{{TODAY}}": today_html, "{{SCANCARDS}}": scan_cards, "{{SCANNOTE}}": scan_note, "{{PURROWS}}": prow, "{{NSTRAT}}": str(len(STRATEGIES)), "{{CARDS}}": cards, "{{LABCARDS}}": lab, "{{LIVEROWS}}": live_rows, "{{JROWS}}": jrows or
             '<tr><td colspan="5" class="empty">يبدأ السجل من أول تشغيل، ويكبر يوماً بعد يوم</td></tr>',
         "{{STOCKS}}": stocks,
         "{{BASEEXP}}": sgn(base["expR"], 2), "{{BASEWIN}}": f'{base["win"]:.0f}%',
