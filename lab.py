@@ -1,0 +1,630 @@
+# -*- coding: utf-8 -*-
+"""
+مختبر الأسهم — اختبار مؤشرات المضاربة على السوق السعودي وقياس دقتها
+التشغيل:   python lab.py          (بيانات حقيقية من Yahoo Finance)
+           python lab.py --demo   (بيانات تجريبية لمعاينة التقرير فقط)
+"""
+import os, sys, json, math, datetime as dt
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import config as C
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.path.join(BASE, "data")
+DEMO = "--demo" in sys.argv
+
+# ============================================================
+# 1) البيانات
+# ============================================================
+
+def load_real(code, ticker=None, index=False):
+    """يسحب الأسعار اليومية المعدّلة من Yahoo ويحفظ نسخة محلية؛ عند الفشل يستخدم النسخة المحفوظة."""
+    os.makedirs(DATA_DIR, exist_ok=True)
+    path = os.path.join(DATA_DIR, f"{code}.csv")
+    try:
+        import yfinance as yf
+        df = yf.download(ticker or f"{code}.SR", period=f"{C.YEARS}y", interval="1d",
+                         auto_adjust=True, progress=False, threads=False)
+        if isinstance(df.columns, pd.MultiIndex):
+            df.columns = df.columns.get_level_values(0)
+        df = df[["Open", "High", "Low", "Close", "Volume"]].dropna()
+        if not index:
+            df = df[df["Volume"] > 0]
+        if len(df) < 200:
+            raise ValueError("بيانات غير كافية")
+        df.index = pd.to_datetime(df.index).tz_localize(None)
+        df.to_csv(path)
+        return df, "live"
+    except Exception as e:
+        if os.path.exists(path):
+            df = pd.read_csv(path, index_col=0, parse_dates=True)
+            return df, "cache"
+        print(f"  ✗ {code}: تعذّر السحب ({e})")
+        return None, "fail"
+
+
+def load_demo(code, seed):
+    """بيانات تجريبية مولّدة — لمعاينة التصميم فقط، لا تمثل أي سهم حقيقي."""
+    rng = np.random.default_rng(seed)
+    days = pd.bdate_range(end=pd.Timestamp("2026-12-08"), periods=C.YEARS * 250,
+                          freq="C", weekmask="Sun Mon Tue Wed Thu")
+    n = len(days)
+    regime = np.repeat(rng.normal(0.0004, 0.0012, n // 60 + 1), 60)[:n]
+    vol = 0.012 + 0.008 * np.abs(np.sin(np.arange(n) / 90 + seed))
+    r = regime + rng.normal(0, 1, n) * vol
+    close = 20 + seed * 3 + 0
+    close = (20 + seed * 3) * np.exp(np.cumsum(r))
+    opn = close * np.exp(rng.normal(0, vol * 0.4))
+    high = np.maximum(opn, close) * np.exp(np.abs(rng.normal(0, vol * 0.6)))
+    low = np.minimum(opn, close) * np.exp(-np.abs(rng.normal(0, vol * 0.6)))
+    volume = (rng.lognormal(15, 0.35, n) * (1 + 3 * np.abs(r) / vol.mean())).astype(int)
+    return pd.DataFrame({"Open": opn, "High": high, "Low": low, "Close": close,
+                         "Volume": volume}, index=days), "demo"
+
+# ============================================================
+# 2) المؤشرات الفنية (تعريفات قياسية)
+# ============================================================
+
+def wilder(s, n):
+    return s.ewm(alpha=1 / n, adjust=False).mean()
+
+
+def add_indicators(df):
+    d = df.copy()
+    c, h, l, v = d["Close"], d["High"], d["Low"], d["Volume"]
+    d["SMA20"] = c.rolling(20).mean()
+    d["SMA50"] = c.rolling(50).mean()
+    delta = c.diff()
+    rs = wilder(delta.clip(lower=0), 14) / wilder((-delta).clip(lower=0), 14)
+    d["RSI"] = 100 - 100 / (1 + rs)
+    tr = pd.concat([h - l, (h - c.shift()).abs(), (l - c.shift()).abs()], axis=1).max(axis=1)
+    d["ATR"] = wilder(tr, 14)
+    d["VOLAVG"] = v.rolling(20).mean().shift(1)
+    d["VOLR"] = v / d["VOLAVG"]
+    d["HH20"] = h.rolling(20).max().shift(1)
+    sd = c.rolling(20).std()
+    d["BBU"] = d["SMA20"] + 2 * sd
+    d["BBW"] = 4 * sd / d["SMA20"]
+    d["BBWMIN"] = d["BBW"].rolling(120).min()
+    d["SMA5"] = c.rolling(5).mean()
+    d["SMA10"] = c.rolling(10).mean()
+    d["SMA30"] = c.rolling(30).mean()
+    d["SMA200"] = c.rolling(200).mean()
+    rs2 = wilder(delta.clip(lower=0), 2) / wilder((-delta).clip(lower=0), 2)
+    d["RSI2"] = 100 - 100 / (1 + rs2)
+    d["NEAR52"] = c / h.rolling(252).max()
+    return d
+
+# ============================================================
+# 3) المؤشرات الاستراتيجية — كل واحد قاعدة صريحة تُحسب عند الإغلاق
+# ============================================================
+
+CORE = {
+    "breakout": {
+        "name": "اختراق بسيولة",
+        "rule": "الإغلاق فوق أعلى قمة لـ 20 يوماً، وحجم التداول أكبر من 1.5 ضعف متوسطه، والسهم فوق متوسط 50.",
+        "fn": lambda d: (d.Close > d.HH20) & (d.VOLR > 1.5) & (d.Close > d.SMA50),
+    },
+    "pullback": {
+        "name": "ارتداد في اتجاه صاعد",
+        "rule": "متوسط 20 فوق متوسط 50، ونزل السعر أمس تحت متوسط 20 فوق متوسط 50، ثم عاد اليوم فأغلق فوق متوسط 20 وفوق قمة الأمس.",
+        "fn": lambda d: (d.SMA20 > d.SMA50) & (d.Close.shift(1) < d.SMA20.shift(1))
+                        & (d.Close.shift(1) > d.SMA50.shift(1))
+                        & (d.Close > d.SMA20) & (d.Close > d.High.shift(1)),
+    },
+    "cross": {
+        "name": "تقاطع المتوسطات",
+        "rule": "متوسط 20 يقطع متوسط 50 صعوداً اليوم، والإغلاق فوق متوسط 20.",
+        "fn": lambda d: (d.SMA20 > d.SMA50) & (d.SMA20.shift(1) <= d.SMA50.shift(1)) & (d.Close > d.SMA20),
+    },
+    "squeeze": {
+        "name": "انفجار بعد انضغاط",
+        "rule": "عرض نطاق بولنجر أمس عند أضيق مستوى له في 6 أشهر تقريباً، ثم أغلق اليوم فوق الحد العلوي.",
+        "fn": lambda d: (d.BBW.shift(1) <= d.BBWMIN.shift(1) * 1.10) & (d.Close > d.BBU),
+    },
+    "high52": {
+        "name": "اقتراب من قمة السنة",
+        "rule": "دخل السهم اليوم نطاق 3% تحت أعلى سعر في 52 أسبوعاً بعد أن كان خارجه أمس، وهو فوق متوسط 50. مستوحى من دراسة جورج وهوانغ (2004).",
+        "fn": lambda d: (d.NEAR52 >= 0.97) & (d.NEAR52.shift(1) < 0.97) & (d.Close > d.SMA50),
+    },
+    "rsi2": {
+        "name": "RSI يومين (كونورز)",
+        "rule": "السهم فوق متوسط 200 يوم، وRSI بفترة يومين تحت 10 (تشبّع بيع قصير). الدخول مشروط باختراق قمة يوم الإشارة تأكيداً للارتداد.",
+        "fn": lambda d: (d.Close > d.SMA200) & (d.RSI2 < 10),
+    },
+    "fastcross": {
+        "name": "تقاطع سريع بهامش",
+        "rule": "متوسط 10 يتجاوز متوسط 30 بهامش 1% (يحذف الإشارات الضعيفة)، والإغلاق فوق متوسط 10. مستوحى من دراسة السوق السعودي.",
+        "fn": lambda d: (d.SMA10 > d.SMA30 * 1.01) & (d.SMA10.shift(1) <= d.SMA30.shift(1) * 1.01) & (d.Close > d.SMA10),
+    },
+}
+
+
+def _council(d):
+    n = sum(b["fn"](d).fillna(False).astype(int) for b in CORE.values())
+    return n >= C.COUNCIL_MIN
+
+
+STRATEGIES = {**CORE, "council": {
+    "name": "مجلس المؤشرات",
+    "rule": f"يتفق {C.COUNCIL_MIN} مؤشرات أو أكثر من المؤشرات السبعة على السهم نفسه في اليوم نفسه. نقيس هل الاتفاق يرفع الدقة فعلاً.",
+    "fn": _council,
+}}
+
+
+def gate(sig, d, mkt):
+    """فلتر السوق: يُبقي الإشارة فقط في الأيام التي كان فيها تاسي فوق متوسط 50."""
+    if mkt is None:
+        return sig
+    m = mkt.reindex(d.index, method="ffill").fillna(True).astype(bool)
+    return sig & m
+
+# ============================================================
+# 4) محاكاة الصفقة — نفس الخطة لكل الإشارات
+# ============================================================
+
+def plan_levels(row):
+    trig = row["High"] * (1 + C.TRIGGER_BUFFER)
+    atr = row["ATR"]
+    return trig, trig - C.STOP_ATR * atr, trig + C.TARGET_ATR * atr
+
+
+def simulate(d, i, trig, stop, target):
+    """إشارة عند إغلاق اليوم i. الدخول في اليوم التالي فقط إذا اخترق السعر نقطة الدخول.
+    عند ملامسة الوقف والهدف في اليوم نفسه نفترض الوقف (افتراض متحفظ)."""
+    n = len(d)
+    if i + 1 >= n:
+        return {"status": "pending"}
+    o, h, l, c = d["Open"].values, d["High"].values, d["Low"].values, d["Close"].values
+    j = i + 1
+    if h[j] < trig:
+        return {"status": "noentry", "exit_i": j}
+    entry = max(o[j], trig)
+    risk = entry - stop
+    if risk <= 0:
+        return {"status": "noentry", "exit_i": j}
+    last = i + C.HOLD_DAYS
+    for k in range(j, min(last, n - 1) + 1):
+        hit_stop = l[k] <= stop
+        hit_tgt = h[k] >= target
+        if hit_stop:
+            px = min(o[k], stop) if k > j else stop
+            return _close(entry, px, risk, "stop", j, k)
+        if hit_tgt:
+            px = max(o[k], target) if k > j else target
+            return _close(entry, px, risk, "target", j, k)
+    if last <= n - 1:
+        return _close(entry, c[last], risk, "time", j, last)
+    return {"status": "open", "entry": entry, "entry_i": j}
+
+
+def _close(entry, px, risk, status, j, k):
+    gross = (px / entry - 1) * 100
+    net = gross - C.COST_PCT
+    return {"status": status, "entry": entry, "exit": px, "entry_i": j, "exit_i": k,
+            "ret": net, "R": (px - entry) / risk - (C.COST_PCT / 100 * entry) / risk}
+
+
+def backtest(d, sig, code):
+    trades, i, n = [], 0, len(d)
+    idx = np.flatnonzero(sig.values)
+    busy_until = -1
+    for i in idx:
+        if i <= busy_until or i < 120 or np.isnan(d["ATR"].iat[i]):
+            continue
+        trig, stop, tgt = plan_levels(d.iloc[i])
+        res = simulate(d, i, trig, stop, tgt)
+        if res["status"] in ("stop", "target", "time"):
+            res.update(code=code, date=d.index[i], i=i)
+            trades.append(res)
+            busy_until = res["exit_i"]
+        elif res["status"] == "noentry":
+            busy_until = i
+    return trades
+
+
+def baseline(d, code, mask=None):
+    """المعيار العشوائي: نفس خطة الصفقة لو دخلنا في أي يوم بلا مؤشر."""
+    out = []
+    for i in range(120, len(d) - C.HOLD_DAYS - 1, 3):
+        if mask is not None and not bool(mask.iat[i]):
+            continue
+        trig, stop, tgt = plan_levels(d.iloc[i])
+        r = simulate(d, i, trig, stop, tgt)
+        if r["status"] in ("stop", "target", "time"):
+            r.update(code=code, date=d.index[i], i=i)
+            out.append(r)
+    return out
+
+# ============================================================
+# 5) الإحصاء
+# ============================================================
+
+def stats(tr):
+    if not tr:
+        return {"n": 0, "win": 0, "exp": 0, "expR": 0, "pf": 0, "t": 0, "aw": 0, "al": 0, "dd": 0}
+    R = np.array([t["R"] for t in tr]); ret = np.array([t["ret"] for t in tr])
+    wins, losses = ret[ret > 0], ret[ret <= 0]
+    pf = wins.sum() / abs(losses.sum()) if losses.sum() != 0 else 9.99
+    sd = R.std(ddof=1) if len(R) > 1 else 0
+    t = R.mean() / (sd / math.sqrt(len(R))) if sd > 0 else 0
+    eq = np.cumsum(R); dd = (np.maximum.accumulate(np.r_[0, eq])[1:] - eq).max()
+    return {"n": len(tr), "win": len(wins) / len(tr) * 100, "exp": ret.mean(), "expR": R.mean(),
+            "pf": min(pf, 9.99), "t": t, "aw": wins.mean() if len(wins) else 0,
+            "al": losses.mean() if len(losses) else 0, "dd": dd}
+
+
+def verdict(is_s, oos_s):
+    if (oos_s["n"] >= C.MIN_TRADES and oos_s["expR"] > 0 and oos_s["pf"] >= C.MIN_PROFIT_FACTOR
+            and oos_s["t"] >= C.MIN_T_STAT and is_s["expR"] > 0):
+        return "ok", "معتمد"
+    if oos_s["expR"] > 0 and is_s["expR"] > 0:
+        return "watch", "تحت المراقبة"
+    return "bad", "مرفوض"
+
+# ============================================================
+# 6) السجل الحي — الاختبار الأمين الذي لا يمكن خداعه
+# ============================================================
+
+JCOLS = ["signal_date", "code", "name", "strategy", "trigger", "stop", "target",
+         "status", "entry", "exit", "ret", "R", "closed_date"]
+
+
+def journal_path():
+    return os.path.join(BASE, "demo_journal.csv" if DEMO else "journal.csv")
+
+
+def load_journal():
+    p = journal_path()
+    if os.path.exists(p):
+        j = pd.read_csv(p, dtype={"code": str})
+        return j
+    return pd.DataFrame(columns=JCOLS)
+
+
+def update_journal(j, frames, names, today_signals):
+    # إضافة إشارات اليوم (مرة واحدة لكل سهم ومؤشر وتاريخ)
+    keys = set(zip(j["signal_date"].astype(str), j["code"].astype(str), j["strategy"]))
+    for s in today_signals:
+        k = (s["date"], s["code"], s["key"])
+        if k not in keys:
+            j.loc[len(j)] = [s["date"], s["code"], s["name"], s["key"], round(s["trigger"], 2),
+                             round(s["stop"], 2), round(s["target"], 2), "pending",
+                             None, None, None, None, None]
+    # تقييم الإشارات المفتوحة بالأسعار الجديدة
+    for r in j.index:
+        if j.at[r, "status"] not in ("pending", "open"):
+            continue
+        d = frames.get(str(j.at[r, "code"]))
+        if d is None:
+            continue
+        sd = pd.Timestamp(j.at[r, "signal_date"])
+        if sd not in d.index:
+            continue
+        i = d.index.get_loc(sd)
+        res = simulate(d, i, j.at[r, "trigger"], j.at[r, "stop"], j.at[r, "target"])
+        st = res["status"]
+        j.at[r, "status"] = st
+        if st in ("stop", "target", "time"):
+            j.at[r, "entry"] = round(res["entry"], 2); j.at[r, "exit"] = round(res["exit"], 2)
+            j.at[r, "ret"] = round(res["ret"], 2); j.at[r, "R"] = round(res["R"], 2)
+            j.at[r, "closed_date"] = str(d.index[res["exit_i"]].date())
+        elif st == "noentry":
+            j.at[r, "closed_date"] = str(d.index[res["exit_i"]].date())
+        elif st == "open":
+            j.at[r, "entry"] = round(res["entry"], 2)
+    return j
+
+
+def seed_demo_journal(frames, names):
+    """للنموذج التجريبي فقط: نحاكي تشغيل البرنامج يومياً خلال آخر 45 يوم تداول."""
+    j = pd.DataFrame(columns=JCOLS)
+    for code, d in frames.items():
+        for key, s in STRATEGIES.items():
+            sig = s["fn"](d).fillna(False)
+            for i in range(len(d) - 45, len(d)):
+                if sig.iat[i]:
+                    trig, stop, tgt = plan_levels(d.iloc[i])
+                    j.loc[len(j)] = [str(d.index[i].date()), code, names[code], key, round(trig, 2),
+                                     round(stop, 2), round(tgt, 2), "pending",
+                                     None, None, None, None, None]
+    return j
+
+# ============================================================
+# 7) التقرير
+# ============================================================
+
+def fmt(x, p=2):
+    try:
+        return f"{x:,.{p}f}"
+    except Exception:
+        return "—"
+
+
+def sgn(x, p=2, suf=""):
+    if x is None or (isinstance(x, float) and math.isnan(x)):
+        return "—"
+    if abs(x) < 0.5 * 10 ** -p:
+        x = 0.0
+    return f"<bdi>{'+' if x > 0 else ''}{x:.{p}f}{suf}</bdi>"
+
+
+def bd(x):
+    return f"<bdi>{x}</bdi>"
+
+
+def svg_equity(points, split_date, w=420, h=160):
+    """منحنى تراكمي بوحدة R. points = [(date, cumR)] — يظلل فترة الاختبار."""
+    if len(points) < 2:
+        return '<div class="empty">لا توجد صفقات كافية للرسم</div>'
+    xs = [p[0].timestamp() for p in points]; ys = [p[1] for p in points]
+    x0, x1 = min(xs), max(xs); y0, y1 = min(0, min(ys)), max(0, max(ys))
+    pad = (y1 - y0) * 0.12 or 1; y0 -= pad; y1 += pad
+    L, Rr, T, B = 8, 46, 10, 22
+    X = lambda x: L + (x - x0) / (x1 - x0 or 1) * (w - L - Rr)
+    Y = lambda y: T + (y1 - y) / (y1 - y0) * (h - T - B)
+    path = "M" + " L".join(f"{X(x):.1f},{Y(y):.1f}" for x, y in zip(xs, ys))
+    sx = X(max(x0, min(x1, split_date.timestamp())))
+    zero = Y(0)
+    ticks = ""
+    for v in np.linspace(y0 + pad, y1 - pad, 3):
+        ticks += (f'<line x1="{L}" x2="{w-Rr}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" class="grid"/>'
+                  f'<text x="{w-Rr+6}" y="{Y(v)+4:.1f}" class="ax">{v:+.0f}R</text>')
+    yrs = ""
+    for yr in range(pd.Timestamp(x0, unit="s").year + 1, pd.Timestamp(x1, unit="s").year + 1):
+        t = pd.Timestamp(f"{yr}-01-01").timestamp()
+        yrs += f'<text x="{X(t):.1f}" y="{h-6}" class="ax" text-anchor="middle">{yr}</text>'
+    data = json.dumps([[str(pd.Timestamp(x, unit="s").date()), round(y, 2)] for x, y in zip(xs, ys)])
+    return f'''<svg viewBox="0 0 {w} {h}" class="chart eq" data-pts='{data}' data-l="{L}" data-r="{Rr}" data-x0="{x0}" data-x1="{x1}" data-y0="{y0}" data-y1="{y1}" data-t="{T}" data-b="{B}">
+<rect x="{sx:.1f}" y="{T}" width="{w-Rr-sx:.1f}" height="{h-T-B}" class="oos"/>
+<text x="{sx+6:.1f}" y="{T+13}" class="ax oosl">فترة الاختبار</text>
+{ticks}<line x1="{L}" x2="{w-Rr}" y1="{zero:.1f}" y2="{zero:.1f}" class="zero"/>
+<path d="{path}" class="line s1"/>{yrs}
+<line class="xh" y1="{T}" y2="{h-B}" x1="-10" x2="-10"/><circle class="dot" r="4" cx="-10" cy="-10"/></svg>'''
+
+
+def svg_price(d, w=420, h=170):
+    s = d.tail(120)
+    xs = list(range(len(s)))
+    ser = [("Close", "s1", "السعر"), ("SMA20", "s2", "متوسط 20"), ("SMA50", "s3", "متوسط 50")]
+    vals = pd.concat([s[k] for k, _, _ in ser]).dropna()
+    y0, y1 = vals.min(), vals.max(); pad = (y1 - y0) * 0.08 or 1; y0 -= pad; y1 += pad
+    L, Rr, T, B = 8, 52, 8, 20
+    X = lambda x: L + x / (len(s) - 1) * (w - L - Rr)
+    Y = lambda y: T + (y1 - y) / (y1 - y0) * (h - T - B)
+    out = ""
+    for v in np.linspace(y0 + pad, y1 - pad, 3):
+        out += (f'<line x1="{L}" x2="{w-Rr}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" class="grid"/>'
+                f'<text x="{w-Rr+6}" y="{Y(v)+4:.1f}" class="ax">{v:.2f}</text>')
+    for k, cls, _ in reversed(ser):
+        pts = [(X(i), Y(v)) for i, v in enumerate(s[k].values) if not np.isnan(v)]
+        out += f'<path d="M{" L".join(f"{a:.1f},{b:.1f}" for a, b in pts)}" class="line {cls}"/>'
+    for i in range(12, len(s) - 8, 30):
+        out += f'<text x="{X(i):.1f}" y="{h-5}" class="ax" text-anchor="middle">{s.index[i].strftime("%m/%d")}</text>'
+    data = json.dumps([[str(s.index[i].date()), round(float(s.Close.iat[i]), 2),
+                        None if np.isnan(s.SMA20.iat[i]) else round(float(s.SMA20.iat[i]), 2),
+                        None if np.isnan(s.SMA50.iat[i]) else round(float(s.SMA50.iat[i]), 2)]
+                       for i in range(len(s))])
+    return f'''<svg viewBox="0 0 {w} {h}" class="chart px" data-pts='{data}' data-l="{L}" data-r="{Rr}" data-y0="{y0}" data-y1="{y1}" data-t="{T}" data-b="{B}">{out}
+<line class="xh" y1="{T}" y2="{h-B}" x1="-10" x2="-10"/><circle class="dot" r="4" cx="-10" cy="-10"/></svg>'''
+
+
+def build_report(ctx):
+    S = ctx
+    tpl = open(os.path.join(BASE, "template.html"), encoding="utf-8").read()
+
+    # --- إشارات الغد
+    cards = ""
+    for s in S["signals"]:
+        vcls, vtxt = S["verdicts"][s["key"]]
+        st = S["oos"][s["key"]]
+        rr = (s["target"] - s["trigger"]) / (s["trigger"] - s["stop"])
+        agree = (" · " + "، ".join(s["agree"])) if s.get("agree") else ""
+        vr = s.get("volr")
+        vol = f" · سيولة {bd(f'{vr:.1f}×')}" if vr is not None and vr == vr else ""
+        cards += f'''<article class="sig {vcls}">
+  <header><div><h3>{s["name"]}</h3><span class="code">{s["code"]}</span></div>
+  <span class="badge {vcls}"><i></i>{vtxt}</span></header>
+  <p class="strat">{STRATEGIES[s["key"]]["name"]}{agree}</p>
+  <div class="lv">
+    <div><small>دخول فوق</small><b>{fmt(s["trigger"])}</b></div>
+    <div class="st"><small>وقف</small><b>{fmt(s["stop"])}</b><em>{sgn((s["stop"]/s["trigger"]-1)*100,1,"%")}</em></div>
+    <div class="tg"><small>هدف</small><b>{fmt(s["target"])}</b><em>{sgn((s["target"]/s["trigger"]-1)*100,1,"%")}</em></div>
+  </div>
+  <footer>عائد/مخاطرة {rr:.1f} · صلاحية يوم واحد · مدة الصفقة {C.HOLD_DAYS} أيام{vol}<br>
+  سجل المؤشر في فترة الاختبار: إصابة {st["win"]:.0f}% · متوسط {sgn(st["expR"],2,"R")} · {st["n"]} صفقة</footer>
+</article>'''
+    if not cards:
+        cards = '<div class="empty big">لا توجد إشارات لجلسة الغد. عدم الدخول قرار أيضاً.</div>'
+
+    # --- مختبر المؤشرات
+    lab = ""
+    base = S["base"]
+    for key, s in STRATEGIES.items():
+        vcls, vtxt = S["verdicts"][key]
+        a, b = S["is"][key], S["oos"][key]
+        edge = b["expR"] - base["expR"]
+        row = lambda lbl, f: f'<tr><th>{lbl}</th><td>{f(a)}</td><td>{f(b)}</td></tr>'
+        lab += f'''<article class="strat-card">
+  <header><h3>{s["name"]}</h3><span class="badge {vcls}"><i></i>{vtxt}</span></header>
+  <p class="rule">{s["rule"]}</p>
+  {svg_equity(S["curves"][key], S["split"])}
+  <table class="st">
+   <thead><tr><th></th><td>فترة البناء</td><td>فترة الاختبار</td></tr></thead>
+   {row("عدد الصفقات", lambda x: x["n"])}
+   {row("نسبة الإصابة", lambda x: f'{x["win"]:.1f}%')}
+   {row("متوسط الصفقة", lambda x: sgn(x["exp"],2,"%"))}
+   {row("متوسط بوحدة R", lambda x: sgn(x["expR"],2))}
+   {row("معامل الربح", lambda x: fmt(x["pf"]))}
+   {row("الدلالة الإحصائية t", lambda x: sgn(x["t"],1))}
+   {row("أقصى تراجع", lambda x: f'{x["dd"]:.1f}R')}
+  </table>
+  <p class="edge">الأفضلية على الدخول العشوائي في فترة الاختبار: <b class="{'pos' if edge>0 else 'neg'}">{sgn(edge,2,"R")}</b> لكل صفقة</p>
+</article>'''
+
+    # --- السجل الحي
+    j = S["journal"]
+    closed = j[j.status.isin(["stop", "target", "time"])].copy()
+    live_rows = ""
+    for key, s in STRATEGIES.items():
+        c = closed[closed.strategy == key]
+        n = len(c); w = (c.ret.astype(float) > 0).sum()
+        live_rows += (f'<tr><th>{s["name"]}</th><td>{n}</td><td class="pos">{w}</td><td class="neg">{n-w}</td>'
+                      f'<td>{(w/n*100 if n else 0):.0f}%</td><td>{sgn(c.R.astype(float).mean() if n else 0,2)}</td></tr>')
+    tot_n = len(closed); tot_w = int((closed.ret.astype(float) > 0).sum()) if tot_n else 0
+    last_day = closed.closed_date.max() if tot_n else None
+    today_c = closed[closed.closed_date == last_day] if last_day else closed.iloc[0:0]
+    tw = int((today_c.ret.astype(float) > 0).sum()); tl = len(today_c) - tw
+    pend = j[j.status.isin(["pending", "open"])]
+    lab_names = {"stop": ("neg", "وقف"), "target": ("pos", "هدف"), "time": ("", "انتهت المدة"),
+                 "noentry": ("mut", "لم تتفعّل"), "pending": ("mut", "بانتظار"), "open": ("", "مفتوحة")}
+    jrows = ""
+    for _, r in j.sort_values("signal_date", ascending=False).head(40).iterrows():
+        cls, txt = lab_names.get(r.status, ("", r.status))
+        ret = sgn(float(r.ret), 2, "%") if pd.notna(r.ret) else "—"
+        jrows += (f'<tr><td>{bd(str(r.signal_date)[5:])}</td><td>{r["name"]}</td><td>{STRATEGIES[r.strategy]["name"]}</td>'
+                  f'<td><span class="tag {cls}">{txt}</span></td><td class="{"pos" if pd.notna(r.ret) and float(r.ret)>0 else ("neg" if pd.notna(r.ret) else "")}">{ret}</td></tr>')
+
+    # --- الأسهم
+    stocks = ""
+    for code, d in S["frames"].items():
+        last = d.iloc[-1]; prev = d.iloc[-2]
+        ch = (last.Close / prev.Close - 1) * 100
+        trend = ("pos", "صاعد") if last.SMA20 > last.SMA50 and last.Close > last.SMA50 else \
+                (("neg", "هابط") if last.SMA20 < last.SMA50 and last.Close < last.SMA50 else ("mut", "متذبذب"))
+        dist = (last.HH20 / last.Close - 1) * 100
+        stocks += f'''<article class="stock">
+  <header><div><h3>{S["names"][code]}</h3><span class="code">{code}</span></div>
+  <div class="px"><b>{fmt(last.Close)}</b><em class="{'pos' if ch>0 else 'neg'}">{sgn(ch,2,"%")}</em></div></header>
+  {svg_price(d)}
+  <div class="vals"><span><i style="background:var(--s1)"></i>السعر <b>{fmt(last.Close)}</b></span><span><i style="background:var(--s2)"></i>متوسط 20 <b>{fmt(last.SMA20)}</b></span><span><i style="background:var(--s3)"></i>متوسط 50 <b>{fmt(last.SMA50)}</b></span></div>
+  <div class="chips">
+    <span><small>الاتجاه</small><b class="{trend[0]}">{trend[1]}</b></span>
+    <span><small>RSI</small><b>{last.RSI:.0f}</b></span>
+    <span><small>السيولة / المتوسط</small><b>{last.VOLR:.1f}×</b></span>
+    <span><small>المسافة لقمة 20 يوم</small><b>{sgn(dist,1,"%")}</b></span>
+  </div>
+</article>'''
+
+    m = S.get("mkt")
+    if m is None:
+        mkt_html = ""
+    elif m["ok"]:
+        mkt_html = f'<div class="mkt ok">✓ تاسي فوق متوسط 50 ({bd(m["date"])}) — السوق يسمح بإشارات الشراء</div>'
+    else:
+        mkt_html = f'<div class="mkt bad">✕ تاسي تحت متوسط 50 ({bd(m["date"])}) — الفلتر أوقف إشارات الشراء. عدم الدخول قرار أيضاً.</div>'
+    best = max(STRATEGIES, key=lambda k: S["oos"][k]["expR"])
+    rep = {
+        "{{OWNER}}": C.OWNER, "{{LAB}}": C.LAB_NAME,
+        "{{ASOF}}": bd(S["asof"]), "{{GEN}}": bd(S["gen"]),
+        "{{DEMO}}": '<div class="demo">نموذج للمعاينة ببيانات تجريبية مولّدة — الأرقام والأسعار لا تمثل أي سهم حقيقي</div>' if DEMO else "",
+        "{{NSIG}}": str(len(S["signals"])), "{{NSTOCKS}}": str(len(S["frames"])),
+        "{{NOK}}": str(sum(1 for v in S["verdicts"].values() if v[0] == "ok")),
+        "{{LIVEACC}}": f'{(tot_w/tot_n*100 if tot_n else 0):.0f}%', "{{LIVEN}}": str(tot_n),
+        "{{TODAYW}}": str(tw), "{{TODAYL}}": str(tl), "{{TODAYD}}": bd(last_day or "—"),
+        "{{PEND}}": str(len(pend)),
+        "{{BEST}}": STRATEGIES[best]["name"],
+        "{{MKT}}": mkt_html, "{{NSTRAT}}": str(len(STRATEGIES)), "{{CARDS}}": cards, "{{LABCARDS}}": lab, "{{LIVEROWS}}": live_rows, "{{JROWS}}": jrows or
+            '<tr><td colspan="5" class="empty">يبدأ السجل من أول تشغيل، ويكبر يوماً بعد يوم</td></tr>',
+        "{{STOCKS}}": stocks,
+        "{{BASEEXP}}": sgn(base["expR"], 2), "{{BASEWIN}}": f'{base["win"]:.0f}%',
+        "{{SPLIT}}": bd(S["split"].date()), "{{YEARS}}": str(C.YEARS),
+        "{{STOPATR}}": str(C.STOP_ATR), "{{TGTATR}}": str(C.TARGET_ATR), "{{HOLD}}": str(C.HOLD_DAYS),
+        "{{COST}}": str(C.COST_PCT), "{{MINTR}}": str(C.MIN_TRADES), "{{MINPF}}": str(C.MIN_PROFIT_FACTOR),
+        "{{MINT}}": str(C.MIN_T_STAT), "{{TRAIN}}": str(int(C.TRAIN_SPLIT * 100)),
+        "{{TEST}}": str(100 - int(C.TRAIN_SPLIT * 100)),
+    }
+    for k, v in rep.items():
+        tpl = tpl.replace(k, v)
+    return tpl
+
+# ============================================================
+# 8) التشغيل
+# ============================================================
+
+def main():
+    print(f"◆ {C.LAB_NAME} — {'وضع المعاينة التجريبي' if DEMO else 'بيانات حقيقية'}")
+    names = {c: n for c, n in C.WATCHLIST}
+    frames = {}
+    for k, (code, name) in enumerate(C.WATCHLIST):
+        df, src = load_demo(code, k + 1) if DEMO else load_real(code)
+        if df is None:
+            continue
+        frames[code] = add_indicators(df)
+        print(f"  ✓ {code} {name}: {len(df)} يوم ({src})")
+    if not frames:
+        print("لا توجد بيانات. تحقق من الاتصال بالإنترنت."); return
+
+    # فلتر السوق (تاسي)
+    mkt, mkt_info = None, None
+    if C.MARKET_FILTER:
+        mdf, msrc = load_demo("TASI", 99) if DEMO else load_real("TASI", ticker=C.TASI_TICKER, index=True)
+        if mdf is not None:
+            mkt = mdf["Close"] > mdf["Close"].rolling(50).mean()
+            mkt_info = {"ok": bool(mkt.iloc[-1]), "date": str(mkt.index[-1].date())}
+            print(f"  ✓ فلتر تاسي ({msrc}): {'يسمح' if mkt_info['ok'] else 'يوقف'} الشراء")
+        else:
+            print("  ! تعذّر تحميل تاسي — يعمل البرنامج بلا فلتر السوق")
+
+    # تاريخ الفصل بين فترة البناء وفترة الاختبار (موحّد لكل الأسهم)
+    all_dates = sorted(set().union(*[set(d.index) for d in frames.values()]))
+    split = all_dates[int(len(all_dates) * C.TRAIN_SPLIT)]
+
+    IS, OOS, curves, verdicts = {}, {}, {}, {}
+    for key, s in STRATEGIES.items():
+        tr = []
+        for code, d in frames.items():
+            tr += backtest(d, gate(s["fn"](d).fillna(False), d, mkt), code)
+        tr.sort(key=lambda t: t["date"])
+        IS[key] = stats([t for t in tr if t["date"] < split])
+        OOS[key] = stats([t for t in tr if t["date"] >= split])
+        verdicts[key] = verdict(IS[key], OOS[key])
+        cum = np.cumsum([t["R"] for t in tr])
+        curves[key] = list(zip([t["date"] for t in tr], cum))
+        print(f"  ▸ {s['name']}: اختبار {OOS[key]['n']} صفقة، إصابة {OOS[key]['win']:.0f}%، "
+              f"متوسط {OOS[key]['expR']:+.2f}R → {verdicts[key][1]}")
+    bl = []
+    for code, d in frames.items():
+        bl += [t for t in baseline(d, code, gate(pd.Series(True, index=d.index), d, mkt)) if t["date"] >= split]
+    base = stats(bl)
+
+    # إشارات الغد: من آخر جلسة لكل سهم، مرتبة بقوة المؤشر
+    asof = max(d.index[-1] for d in frames.values())
+    weight = {"ok": 2, "watch": 1, "bad": 0}
+    signals = []
+    blocked = bool(mkt_info) and not mkt_info["ok"]
+    for code, d in frames.items():
+        if d.index[-1] != asof or blocked:
+            continue
+        for key, s_ in STRATEGIES.items():
+            if bool(s_["fn"](d).fillna(False).iat[-1]):
+                trig, stop, tgt = plan_levels(d.iloc[-1])
+                agree = [b["name"] for b in CORE.values() if bool(b["fn"](d).fillna(False).iat[-1])] if key == "council" else None
+                signals.append({"code": code, "name": names[code], "key": key, "date": str(asof.date()),
+                                "trigger": trig, "stop": stop, "target": tgt,
+                                "w": weight[verdicts[key][0]], "e": OOS[key]["expR"],
+                                "volr": float(d["VOLR"].iat[-1]), "agree": agree})
+    signals.sort(key=lambda x: (-x["w"], -x["e"]))
+    council_codes = {x["code"] for x in signals if x["key"] == "council"}
+    display = [x for x in signals if x["key"] == "council" or x["code"] not in council_codes]
+
+    j = seed_demo_journal(frames, names) if DEMO and not os.path.exists(journal_path()) else load_journal()
+    j = update_journal(j, frames, names, signals)
+    j.to_csv(journal_path(), index=False, encoding="utf-8-sig")
+
+    html = build_report({
+        "signals": display, "mkt": mkt_info, "verdicts": verdicts, "is": IS, "oos": OOS, "curves": curves,
+        "split": split, "base": base, "journal": j, "frames": frames, "names": names,
+        "asof": str(asof.date()), "gen": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
+    })
+    out_dir = C.OUTPUT_DIR if os.path.isabs(C.OUTPUT_DIR) else os.path.join(BASE, C.OUTPUT_DIR)
+    os.makedirs(out_dir, exist_ok=True)
+    out = os.path.join(out_dir, "stock_lab_DEMO.html" if DEMO else "stock_lab_report.html")
+    open(out, "w", encoding="utf-8").write(html)
+    print(f"◆ إشارات الغد: {len(display)} — التقرير: {out}")
+
+
+if __name__ == "__main__":
+    main()

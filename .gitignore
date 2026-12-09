@@ -1,0 +1,5 @@
+_site/
+__pycache__/
+*.pyc
+demo_journal.csv
+stock_lab_DEMO.html

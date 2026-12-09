@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f9f9f9">
+<title>{{LAB}} — {{OWNER}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f9f9f9; --card:#ffffff; --card2:#f3f4f6; --line:rgba(11,11,11,.10); --grid:#e7e7e7; --axis:#c2c2c2;
+  --t1:#191919; --t2:#4f4f4f; --t3:#6f6f6f;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894;
+  --good:#0aac23; --pos:#006c10; --warn:#fbb315; --warn-t:#8a5a00; --bad:#dc3c3d; --neg:#c42e2f;
+  --gold:#8a6a1f; --gold-line:#b8923a;
+  --r:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--t1);font-family:"IBM Plex Sans Arabic","SF Arabic",-apple-system,Tahoma,sans-serif;
+  font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased;padding-bottom:env(safe-area-inset-bottom)}
+.num,b,td,.code,.ax{font-variant-numeric:tabular-nums}
+bdi{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px}
+
+/* ===== رأس الصفحة ===== */
+.top{padding:22px 0 14px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#ffffff 0%,var(--bg) 100%)}
+.brand{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.brand h1{font-size:22px;font-weight:700;letter-spacing:0}
+.brand h1 span{color:var(--gold)}
+.owner{font-size:13px;color:var(--t2);margin-top:2px}
+.asof{text-align:left;font-size:12px;color:var(--t3);line-height:1.5}
+.asof b{color:var(--t1);font-weight:600;display:block;font-size:13px}
+.demo{margin-top:12px;padding:8px 12px;border:1px dashed var(--warn);border-radius:10px;color:var(--warn-t);font-size:13px}
+
+/* ===== مؤشرات الملخص ===== */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0 4px}
+.kpi{box-shadow:0 1px 2px rgba(0,0,0,.04);background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.kpi small{display:block;color:var(--t2);font-size:12px}
+.kpi b{font-size:24px;font-weight:700;display:block;line-height:1.3}
+.kpi em{font-style:normal;font-size:12px;color:var(--t3)}
+@media(max-width:640px){.kpis{grid-template-columns:repeat(2,1fr)}}
+
+/* ===== التبويبات ===== */
+nav{position:sticky;top:0;z-index:5;background:rgba(249,249,249,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav .wrap::-webkit-scrollbar{display:none}
+nav button{flex:none;background:none;border:0;color:var(--t2);font:inherit;font-size:14px;font-weight:500;padding:13px 12px;
+  border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+nav button.on{color:var(--t1);border-color:var(--gold-line)}
+section{display:none;padding:18px 0 40px}
+section.on{display:block}
+h2{font-size:17px;font-weight:600;margin-bottom:4px}
+.lead{color:var(--t2);font-size:13px;margin-bottom:14px}
+.mkt{font-size:13px;padding:9px 12px;border-radius:10px;margin-bottom:12px;border:1px solid var(--line);background:var(--card)}
+.mkt.ok{color:var(--pos)} .mkt.bad{color:var(--neg);border-color:var(--bad)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+
+/* ===== شارات الحكم ===== */
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;
+  background:var(--card2);border:1px solid var(--line);color:var(--t1);white-space:nowrap}
+.badge i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.badge.ok i{background:var(--good)} .badge.watch i{background:var(--warn)} .badge.bad i{background:var(--bad)}
+.badge.ok::before{content:"✓";color:var(--pos)} .badge.watch::before{content:"◐";color:var(--warn-t)} .badge.bad::before{content:"✕";color:var(--neg)}
+.pos{color:var(--pos)} .neg{color:var(--neg)} .mut{color:var(--t3)}
+
+/* ===== بطاقة الإشارة ===== */
+.sig{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;border-top:3px solid var(--t3)}
+.sig.ok{border-top-color:var(--good)} .sig.watch{border-top-color:var(--warn)} .sig.bad{border-top-color:var(--bad)}
+.sig header,.stock header,.strat-card header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.sig h3,.stock h3,.strat-card h3{font-size:16px;font-weight:600}
+.code{font-size:12px;color:var(--t3)}
+.strat{color:var(--gold);font-size:13px;font-weight:500;margin:4px 0 10px}
+.lv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.lv div{background:var(--card2);border-radius:10px;padding:8px 10px}
+.lv small{display:block;font-size:11px;color:var(--t2)}
+.lv b{font-size:17px;font-weight:700}
+.lv em{display:block;font-style:normal;font-size:11px;color:var(--t3)}
+.lv .st b{color:var(--neg)} .lv .tg b{color:var(--pos)}
+.sig footer{margin-top:10px;font-size:12px;color:var(--t2);line-height:1.7}
+
+/* ===== مختبر المؤشرات ===== */
+.strat-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.rule{font-size:13px;color:var(--t2);margin:6px 0 10px}
+table.st{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+table.st th{text-align:right;font-weight:400;color:var(--t2);padding:6px 0}
+table.st td{text-align:center;padding:6px 4px;font-weight:600}
+table.st thead td{color:var(--t3);font-weight:500;font-size:12px}
+table.st tr+tr{border-top:1px solid var(--line)}
+table.st tbody tr td:last-child,table.st tr td:last-child{background:rgba(37,125,224,.06)}
+.edge{font-size:13px;color:var(--t2);margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+
+/* ===== الرسوم ===== */
+.chart-box{position:relative}
+svg.chart{width:100%;height:auto;display:block;direction:ltr;margin:4px 0;touch-action:pan-y}
+.grid{} svg .grid{stroke:var(--grid);stroke-width:1}
+svg .zero{stroke:var(--axis);stroke-width:1;stroke-dasharray:3 3}
+svg .ax{fill:var(--t3);font-size:12px;font-family:inherit}
+svg .oos{fill:rgba(37,125,224,.08)}
+svg .oosl{fill:var(--s1)}
+svg .line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+svg .s1{stroke:var(--s1)} svg .s2{stroke:var(--s2)} svg .s3{stroke:var(--s3)}
+svg .xh{stroke:var(--t2);stroke-width:1;opacity:0}
+svg .dot{fill:var(--s1);stroke:var(--card);stroke-width:2;opacity:0}
+svg.hov .xh,svg.hov .dot{opacity:1}
+.tip{position:absolute;pointer-events:none;background:#ffffff;border:1px solid #d8d8d8;border-radius:8px;padding:6px 9px;
+  font-size:12px;line-height:1.5;white-space:nowrap;opacity:0;transition:opacity .1s;z-index:3;box-shadow:0 6px 18px rgba(0,0,0,.14)}
+.tip.on{opacity:1}
+.tip i{display:inline-block;width:10px;height:2px;vertical-align:middle;margin-left:5px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--t2);margin:6px 0 2px}
+.legend i{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-left:5px;border-radius:2px}
+
+/* ===== الأسهم ===== */
+.stock{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.stock .px{text-align:left}
+.stock .px b{font-size:18px;display:block}
+.stock .px em{font-style:normal;font-size:12px}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
+.chips span{background:var(--card2);border-radius:8px;padding:6px 8px}
+.chips small{display:block;font-size:10.5px;color:var(--t3);line-height:1.3}
+.chips b{font-size:14px}
+
+/* ===== السجل الحي ===== */
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px;overflow-x:auto}
+table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
+table.tb th,table.tb td{padding:8px 4px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+table.tb thead th{color:var(--t3);font-weight:500;font-size:12px}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--card2)}
+.tag.pos{color:var(--pos)} .tag.neg{color:var(--neg)}
+.today{display:flex;gap:10px;margin-bottom:12px}
+.today div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px;text-align:center}
+.today b{font-size:26px;display:block}
+.today small{color:var(--t2);font-size:12px}
+
+/* ===== المنهجية ===== */
+.method{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
+.method h3{font-size:15px;margin:14px 0 4px;color:var(--gold)}
+.method h3:first-child{margin-top:0}
+.method p,.method li{font-size:14px;color:var(--t2)}
+.method ul{padding-right:18px}
+.empty{color:var(--t3);font-size:13px;text-align:center;padding:18px}
+.empty.big{background:var(--card);border:1px dashed var(--line);border-radius:var(--r);padding:28px;font-size:15px}
+.vals{display:flex;justify-content:space-between;gap:6px;font-size:11.5px;color:var(--t2);margin:4px 0 8px;white-space:nowrap}
+.vals i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-left:4px;vertical-align:middle}
+.vals b{color:var(--t1);font-weight:600}
+.foot{color:var(--t3);font-size:11.5px;text-align:center;padding:20px 0 30px;border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div class="top"><div class="wrap">
+  <div class="brand">
+    <div><h1>{{LAB}} <span>◆</span></h1><div class="owner">{{OWNER}}</div></div>
+    <div class="asof">آخر جلسة<b>{{ASOF}}</b>حُدِّث {{GEN}}</div>
+  </div>
+  {{DEMO}}
+  <div class="kpis">
+    <div class="kpi"><small>إشارات الغد</small><b>{{NSIG}}</b><em>من {{NSTOCKS}} سهماً</em></div>
+    <div class="kpi"><small>مؤشرات معتمدة</small><b>{{NOK}}<span class="mut" style="font-size:15px"> / {{NSTRAT}}</span></b><em>الأفضل: {{BEST}}</em></div>
+    <div class="kpi"><small>دقة السجل الحي</small><b>{{LIVEACC}}</b><em>{{LIVEN}} إشارة مُقيَّمة</em></div>
+    <div class="kpi"><small>آخر يوم تقييم</small><b><span class="pos">{{TODAYW}}</span> <span class="mut" style="font-size:15px">/</span> <span class="neg">{{TODAYL}}</span></b><em>صح / خطأ · {{TODAYD}}</em></div>
+  </div>
+</div></div>
+
+<nav><div class="wrap">
+  <button class="on" data-t="sig">إشارات الغد</button>
+  <button data-t="lab">مختبر المؤشرات</button>
+  <button data-t="live">السجل الحي</button>
+  <button data-t="stk">الأسهم</button>
+  <button data-t="met">المنهجية</button>
+</div></nav>
+
+<main class="wrap">
+<section id="sig" class="on">
+  <h2>إشارات جلسة الغد</h2>
+  <p class="lead">مرتبة بقوة المؤشر. ضع أمر الشراء عند سعر الدخول؛ إن لم يُخترق خلال الجلسة تُلغى الإشارة. تحقق من السعر اللحظي في تطبيق الوسيط قبل التنفيذ.</p>
+  {{MKT}}
+  <div class="grid">{{CARDS}}</div>
+</section>
+
+<section id="lab">
+  <h2>مختبر المؤشرات</h2>
+  <p class="lead">كل مؤشر اختُبر على {{YEARS}} سنوات لكل أسهم القائمة بخطة صفقة واحدة. المنطقة المظللة فترة اختبار لم يرها المؤشر (من {{SPLIT}}). المحور: الربح التراكمي بوحدة R، أي بمضاعفات المخاطرة.</p>
+  <div class="legend"><span><i style="background:var(--s1)"></i>الربح التراكمي</span></div>
+  <div class="grid">{{LABCARDS}}</div>
+  <p class="lead" style="margin-top:14px">المعيار العشوائي (دخول بلا مؤشر بنفس الخطة) في فترة الاختبار: إصابة {{BASEWIN}} · متوسط {{BASEEXP}}R. المؤشر الذي لا يتفوق عليه لا قيمة له.</p>
+</section>
+
+<section id="live">
+  <h2>السجل الحي</h2>
+  <p class="lead">الاختبار الأصدق: كل إشارة تُسجَّل يوم صدورها، وتُقيَّم آلياً بعد انقضاء مدتها. لا يمكن تعديلها بأثر رجعي.</p>
+  <div class="today">
+    <div><b class="pos">{{TODAYW}}</b><small>صح · آخر يوم</small></div>
+    <div><b class="neg">{{TODAYL}}</b><small>خطأ · آخر يوم</small></div>
+    <div><b>{{PEND}}</b><small>بانتظار النتيجة</small></div>
+  </div>
+  <div class="panel"><table class="tb">
+    <thead><tr><th>المؤشر</th><th>مُقيَّمة</th><th>صح</th><th>خطأ</th><th>الدقة</th><th>متوسط R</th></tr></thead>
+    <tbody>{{LIVEROWS}}</tbody></table></div>
+  <div class="panel"><table class="tb">
+    <thead><tr><th>التاريخ</th><th>السهم</th><th>المؤشر</th><th>النتيجة</th><th>العائد</th></tr></thead>
+    <tbody>{{JROWS}}</tbody></table></div>
+</section>
+
+<section id="stk">
+  <h2>الأسهم</h2>
+  <p class="lead">آخر 120 جلسة.</p>
+  <div class="legend"><span><i style="background:var(--s1)"></i>السعر</span><span><i style="background:var(--s2)"></i>متوسط 20</span><span><i style="background:var(--s3)"></i>متوسط 50</span></div>
+  <div class="grid">{{STOCKS}}</div>
+</section>
+
+<section id="met">
+  <h2>المنهجية</h2>
+  <div class="method">
+    <h3>خطة صفقة موحّدة</h3>
+    <p>الإشارة تُحسب عند الإغلاق. الدخول في الجلسة التالية فقط إذا اخترق السعر قمة يوم الإشارة. الوقف = الدخول − {{STOPATR}} × ATR، والهدف = الدخول + {{TGTATR}} × ATR، وأقصى مدة {{HOLD}} أيام تداول ثم خروج عند الإغلاق. تُخصم تكلفة {{COST}}% لكل صفقة. إذا لامس السعر الوقف والهدف في اليوم نفسه نفترض الوقف.</p>
+    <h3>فلتر السوق</h3>
+    <p>لا تُعطى إشارة شراء في الأيام التي يكون فيها تاسي تحت متوسط 50 يوماً. الفلتر مُطبَّق في الاختبار التاريخي أيضاً، فنتائج المؤشرات محسوبة معه.</p>
+    <h3>مجلس المؤشرات</h3>
+    <p>حين يتفق مؤشران أو أكثر على السهم نفسه تظهر إشارة واحدة باسم المجلس بدل بطاقات متفرقة. والمجلس يُختبر ويُحكم عليه كأي مؤشر، فإن لم يتفوق على المؤشرات المنفردة فلا قيمة لاتفاقها.</p>
+    <h3>فصل البناء عن الاختبار</h3>
+    <p>أول {{TRAIN}}% من الفترة للبناء، وآخر {{TEST}}% للاختبار. الحكم يعتمد على فترة الاختبار وحدها، لأن المؤشر قد «يحفظ» الماضي فيبدو دقيقاً وهو ليس كذلك.</p>
+    <h3>معايير الاعتماد</h3>
+    <ul>
+      <li>{{MINTR}} صفقة على الأقل في فترة الاختبار.</li>
+      <li>متوسط ربح موجب في الفترتين معاً.</li>
+      <li>معامل ربح ≥ {{MINPF}}.</li>
+      <li>دلالة إحصائية t ≥ {{MINT}}، أي أن النتيجة غالباً ليست مصادفة.</li>
+    </ul>
+    <h3>وحدة R</h3>
+    <p>R هي مقدار المخاطرة في الصفقة (المسافة بين الدخول والوقف). +1R تعني ربحاً يساوي المخاطرة. المؤشر الجيد قد يصيب أقل من نصف المرات ويربح، إذا كانت أرباحه أكبر من خسائره.</p>
+    <h3>السجل الحي</h3>
+    <p>نتائج الماضي تقدير، والسجل الحي هو الحكم النهائي. لا يُرفع مؤشر إلى الثقة الكاملة قبل أن يثبت في السجل الحي أيضاً.</p>
+  </div>
+</section>
+</main>
+
+<div class="foot wrap">أداة بحث وتحليل شخصية، وليست توصية استثمارية. القرار ومسؤوليته على صاحبه.<br>البيانات اليومية متأخرة، والتنفيذ يكون بعد التحقق من السعر اللحظي.</div>
+
+<script>
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));
+  scrollTo({top:document.querySelector('nav').offsetTop,behavior:'smooth'});
+});
+const fmt=v=>v==null?'—':v.toFixed(2);
+document.querySelectorAll('svg.chart').forEach(svg=>{
+  const box=document.createElement('div');box.className='chart-box';svg.parentNode.insertBefore(box,svg);box.appendChild(svg);
+  const tip=document.createElement('div');tip.className='tip';box.appendChild(tip);
+  const pts=JSON.parse(svg.dataset.pts), vb=svg.viewBox.baseVal, W=vb.width, H=vb.height;
+  const L=+svg.dataset.l, R=+svg.dataset.r, T=+svg.dataset.t, B=+svg.dataset.b, y0=+svg.dataset.y0, y1=+svg.dataset.y1;
+  const eq=svg.classList.contains('eq');
+  const xOf=eq?(i=>{const x0=+svg.dataset.x0,x1=+svg.dataset.x1,t=Date.parse(pts[i][0])/1000;return L+(t-x0)/((x1-x0)||1)*(W-L-R)})
+              :(i=>L+i/(pts.length-1)*(W-L-R));
+  const xs=pts.map((_,i)=>xOf(i)), yOf=v=>T+(y1-v)/(y1-y0)*(H-T-B);
+  const xh=svg.querySelector('.xh'), dot=svg.querySelector('.dot');
+  const move=e=>{
+    const r=svg.getBoundingClientRect(), x=(e.clientX-r.left)/r.width*W;
+    let i=0,best=1e9; xs.forEach((v,k)=>{const d=Math.abs(v-x); if(d<best){best=d;i=k}});
+    const p=pts[i], cx=xs[i], cy=yOf(p[1]);
+    xh.setAttribute('x1',cx);xh.setAttribute('x2',cx);dot.setAttribute('cx',cx);dot.setAttribute('cy',cy);
+    svg.classList.add('hov');
+    tip.innerHTML=eq?`<div class="mut"><bdi>${p[0]}</bdi></div><b><bdi>${p[1]>0?'+':''}${p[1].toFixed(1)}R</bdi></b> تراكمي`
+      :`<div class="mut"><bdi>${p[0]}</bdi></div><div><i style="background:var(--s1)"></i>السعر <b>${fmt(p[1])}</b></div><div><i style="background:var(--s2)"></i>متوسط 20 <b>${fmt(p[2])}</b></div><div><i style="background:var(--s3)"></i>متوسط 50 <b>${fmt(p[3])}</b></div>`;
+    tip.classList.add('on');
+    const px=cx/W*r.width, tw=tip.offsetWidth;
+    tip.style.left=Math.max(0,Math.min(r.width-tw,px+(px>r.width/2?-tw-12:12)))+'px';
+    tip.style.top=Math.max(0,cy/H*r.height-30)+'px';
+  };
+  const out=()=>{svg.classList.remove('hov');tip.classList.remove('on')};
+  svg.addEventListener('pointermove',move);svg.addEventListener('pointerdown',move);svg.addEventListener('pointerleave',out);
+});
+</script>
+</body>
+</html>

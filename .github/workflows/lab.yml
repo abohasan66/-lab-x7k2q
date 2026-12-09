@@ -1,0 +1,47 @@
+name: stock-lab
+on:
+  schedule:
+    - cron: "30 12 * * 0-4"   # 15:30 Riyadh time, Sunday to Thursday
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["lab.py", "config.py", "template.html", ".github/workflows/lab.yml"]
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: lab
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install yfinance pandas numpy
+      - run: python lab.py
+      - name: Prepare site
+        run: |
+          mkdir -p _site
+          cp stock_lab_report.html _site/index.html
+      - name: Save journal and data
+        run: |
+          git config user.name "stock-lab-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add journal.csv data 2>/dev/null || true
+          git diff --cached --quiet || (git commit -m "daily update [skip ci]" && git push)
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
