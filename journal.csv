@@ -1,0 +1,5 @@
+﻿signal_date,code,name,strategy,trigger,stop,target,status,entry,exit,ret,R,closed_date
+2026-12-07,2200,أنابيب,breakout,5.17,4.92,5.57,pending,,,,,
+2026-12-07,2290,ينساب,breakout,32.15,31.07,33.96,pending,,,,,
+2026-12-07,2290,ينساب,council,32.15,31.07,33.96,pending,,,,,
+2026-12-07,2290,ينساب,squeeze,32.15,31.07,33.96,pending,,,,,
