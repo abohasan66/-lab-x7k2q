@@ -248,6 +248,9 @@ details.more summary::-webkit-details-marker{display:none}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   .kpi,.tmr,nav,.top,.tip{background:rgba(255,255,255,.94)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dgrid label{font-size:12px;color:var(--t2);display:block}.dgrid .srch{margin:4px 0 0}
+.dres{margin:10px 0;padding:12px;border-radius:14px;background:rgba(37,125,224,.07);font-weight:600;line-height:1.7}.dres.stop{background:rgba(214,60,60,.12);color:#b42323}
+.dbtn{border:0;border-radius:14px;padding:11px 14px;font:inherit;font-weight:700;color:#fff;background:linear-gradient(135deg,#257de0,#6aa8f5);align-self:end;cursor:pointer}.dbtn.ghost{background:rgba(120,150,200,.18);color:var(--t2)}
 </style>
 </head>
 <body>
@@ -269,6 +272,7 @@ details.more summary::-webkit-details-marker{display:none}
   <button class="on" data-t="sig">إشارات الغد</button>
   <button data-t="lab">مختبر المؤشرات</button>
   <button data-t="itr">اللحظي</button>
+  <button data-t="dis">الانضباط</button>
   <button data-t="live">السجل الحي</button>
   <button data-t="stk">أسهمي</button>
   <button data-t="pur">التطهير</button>
@@ -295,6 +299,33 @@ details.more summary::-webkit-details-marker{display:none}
   <div class="legend"><span><i style="background:var(--s1)"></i>الربح التراكمي</span></div>
   <div class="grid">{{LABCARDS}}</div>
   <p class="lead" style="margin-top:14px">المعيار العشوائي (دخول بلا مؤشر بنفس الخطة) في فترة الاختبار: إصابة {{BASEWIN}} · متوسط {{BASEEXP}}R. المؤشر الذي لا يتفوق عليه لا قيمة له.</p>
+</section>
+
+<section id="dis">
+  <h2>الانضباط</h2>
+  <p class="lead">أدوات تحميك من أكبر مصدر خسارة: الصفقة الكبيرة والتداول بعد الخسارة. كل ما تكتبه يبقى في جهازك فقط.</p>
+  <div class="panel">
+    <h3>حاسبة حجم الصفقة</h3>
+    <div class="dgrid">
+      <label>رأس المال (ريال)<input class="srch" id="d_cap" type="number" inputmode="decimal" placeholder="مثلاً 50000"></label>
+      <label>المخاطرة في الصفقة %<input class="srch" id="d_risk" type="number" inputmode="decimal" value="1" step="0.1"></label>
+      <label>سعر الدخول<input class="srch" id="d_ent" type="number" inputmode="decimal" step="0.01"></label>
+      <label>سعر الوقف<input class="srch" id="d_stp" type="number" inputmode="decimal" step="0.01"></label>
+    </div>
+    <div class="dres" id="d_out">أدخل الأرقام لتظهر الكمية.</div>
+  </div>
+  <div class="panel">
+    <h3>حدود اليوم</h3>
+    <div class="dgrid">
+      <label>أقصى خسارة يومية %<input class="srch" id="d_lim" type="number" inputmode="decimal" value="2" step="0.1"></label>
+      <label>أقصى عدد صفقات<input class="srch" id="d_max" type="number" inputmode="numeric" value="3"></label>
+      <label>نتيجة الصفقة (ريال، سالب للخسارة)<input class="srch" id="d_res" type="number" inputmode="decimal"></label>
+      <button class="dbtn" id="d_add">سجّل الصفقة</button>
+    </div>
+    <div class="dres" id="d_day"></div>
+    <button class="dbtn ghost" id="d_clr">تصفير اليوم</button>
+  </div>
+  <p class="lead">القاعدة: إذا ظهر «قف»، أغلق التطبيق إلى الغد. هذه الأرقام تعرّفك بحدّك، والقرار لك.</p>
 </section>
 
 <section id="live">
@@ -386,6 +417,38 @@ const fmt=v=>v==null?'—':v.toFixed(2);
   if(sq)sq.oninput=e=>{const v=e.target.value.trim();document.querySelectorAll('#sig .sig').forEach(a=>a.style.display=a.textContent.includes(v)?'':'none')};
   document.getElementById('q').oninput=e=>{const v=e.target.value.trim();rows.forEach(r=>r.style.display=r.dataset.n.includes(v)?'':'none')};
   calc();
+})();
+(function(){
+  const $=id=>document.getElementById(id);let S={};
+  try{S=JSON.parse(localStorage.getItem('dis')||'{}')}catch(e){}
+  const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Riyadh'});
+  if(S.day!==today){S.day=today;S.t=[]}
+  ['d_cap','d_risk','d_lim','d_max'].forEach(k=>{if(S[k])$(k).value=S[k]});
+  const save=()=>{try{localStorage.setItem('dis',JSON.stringify(S))}catch(e){}};
+  const n=id=>+$(id).value||0, f=v=>v.toLocaleString('en',{maximumFractionDigits:2});
+  function size(){
+    ['d_cap','d_risk','d_lim','d_max'].forEach(k=>S[k]=$(k).value);save();
+    const cap=n('d_cap'),rk=n('d_risk'),e=n('d_ent'),st=n('d_stp'),out=$('d_out');
+    if(!(cap&&rk&&e&&st)){out.textContent='أدخل الأرقام لتظهر الكمية.';return}
+    if(st>=e){out.textContent='الوقف يجب أن يكون أقل من سعر الدخول (شراء).';return}
+    const risk=cap*rk/100,qty=Math.floor(risk/(e-st)),amt=qty*e;
+    out.innerHTML=qty<1?'المخاطرة صغيرة لا تكفي سهماً واحداً.':
+      `الكمية: <b>${f(qty)}</b> سهم · قيمة الصفقة <b>${f(amt)}</b> ريال (${f(amt/cap*100)}% من رأس المال)<br>أقصى خسارة عند الوقف: <b>${f(qty*(e-st))}</b> ريال`+(amt>cap?'<br>⚠ القيمة أكبر من رأس مالك.':'');
+  }
+  function day(){
+    const cap=n('d_cap'),lim=cap*n('d_lim')/100,mx=n('d_max'),tr=S.t||[];
+    const net=tr.reduce((a,b)=>a+b,0),loss=Math.max(0,-net),box=$('d_day');
+    let stop=false,msg=`صفقات اليوم: <b>${tr.length}</b>/${mx||'—'} · الصافي <b>${net>=0?'+':''}${f(net)}</b> ريال`;
+    if(cap&&lim&&loss>=lim){stop=true;msg+='<br>⛔ قف: بلغت حد الخسارة اليومي.'}
+    else if(mx&&tr.length>=mx){stop=true;msg+='<br>⛔ قف: بلغت أقصى عدد صفقات.'}
+    else if(cap&&lim)msg+=`<br>المتبقي قبل حد الخسارة: <b>${f(lim-loss)}</b> ريال`;
+    box.className='dres'+(stop?' stop':'');box.innerHTML=msg;
+  }
+  ['d_cap','d_risk','d_ent','d_stp'].forEach(k=>$(k).oninput=()=>{size();day()});
+  ['d_lim','d_max'].forEach(k=>$(k).oninput=()=>{size();day()});
+  $('d_add').onclick=()=>{const v=$('d_res').value;if(v==='')return;S.t.push(+v);$('d_res').value='';save();day()};
+  $('d_clr').onclick=()=>{S.t=[];save();day()};
+  size();day();
 })();
 document.querySelectorAll('svg.chart').forEach(svg=>{
   const box=document.createElement('div');box.className='chart-box';svg.parentNode.insertBefore(box,svg);box.appendChild(svg);
