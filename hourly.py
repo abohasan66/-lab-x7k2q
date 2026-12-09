@@ -55,10 +55,20 @@ def add_ind(b):
     rs = I.wilder(delta.clip(lower=0), 2) / I.wilder((-delta).clip(lower=0), 2)
     d["RSI2"] = 100 - 100 / (1 + rs)
     d["DAY"] = d.index.normalize()
+    up, dn = d.High.diff(), -d.Low.diff()
+    pdm = up.where((up > dn) & (up > 0), 0.0); mdm = dn.where((dn > up) & (dn > 0), 0.0)
+    d["PDI"] = 100 * I.wilder(pdm, 14) / d["ATR"]; d["MDI"] = 100 * I.wilder(mdm, 14) / d["ATR"]
+    dx = 100 * (d.PDI - d.MDI).abs() / (d.PDI + d.MDI)
+    d["ADX"] = I.wilder(dx.fillna(0), 14)
     return d
 
 
 HSTRAT = {
+    "h_grail": {
+        "name": "الكأس المقدسة لراشكي (ساعة)", "delay": 1,
+        "rule": "ليندا راشكي: اتجاه قوي (ADX فوق 30 و+DI فوق -DI) ثم تصحيح يلمس المتوسط الأسي 20 على شموع الساعة، والشمعة تغلق فوقه.",
+        "fn": lambda d: (d.ADX > 30) & (d.PDI > d.MDI) & (d.Low <= d.EMA20) & (d.Close > d.EMA20),
+    },
     "h_ema": {
         "name": "تقاطع المتوسطين 20/50 (ساعة)", "delay": 1,
         "rule": "يعبر المتوسط الأسي 20 فوق المتوسط 50 على شموع الساعة والسعر فوق المتوسطين. يدخل في افتتاح الشمعة التالية.",

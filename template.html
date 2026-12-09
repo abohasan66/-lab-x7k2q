@@ -239,6 +239,16 @@ h2{font-size:22.5px;letter-spacing:-.1px}
 .livelink{margin-top:12px}
 table.livetb th,table.livetb td{padding:8px 3px;font-size:14px}table.livetb td:first-child{white-space:normal;line-height:1.4}table.livetb .code{display:block}
 details.more{margin:14px 0}
+.who{margin:-2px 0 6px;font-size:14px;color:var(--t2);font-weight:600}
+.divider{grid-column:1/-1;margin:10px 0 2px;padding:8px 12px;border-radius:12px;background:rgba(200,80,80,.08);color:var(--t2);font-weight:600;font-size:14.5px;text-align:center}
+.exit{margin-top:10px;padding:10px 12px;border-radius:14px;background:rgba(120,150,200,.08)}
+.exit small{display:block;font-weight:600;color:var(--t2);margin-bottom:4px}
+.exit ul{margin:0;padding-inline-start:18px;font-size:14.5px;line-height:1.7}
+.exit li.neg{color:#b3261e;font-weight:600}.exit li.warn{color:#9a6400;font-weight:600}.exit li.pos{color:#1d7a3a}
+.exit em{display:block;font-style:normal;font-size:13.5px;color:var(--t2);margin-top:4px}
+.gnote{color:var(--t2);font-size:14.5px;margin:0 4px 8px}
+.badge{cursor:help}.qm{display:inline-block;margin-inline-start:4px;width:17px;height:17px;line-height:17px;border-radius:50%;text-align:center;font-size:11px;font-weight:700;background:rgba(13,61,128,.1);color:#0d3d80;cursor:pointer;vertical-align:middle}
+
 .gls details.more p,.gls details.more ul{margin:0 6px 12px}.gls h3{margin-top:22px}
 
 details.more summary{cursor:pointer;padding:10px 14px;border-radius:14px;background:var(--gl);border:1px solid var(--gl-line);
@@ -272,13 +282,12 @@ details.more summary::-webkit-details-marker{display:none}
 
 <nav><div class="wrap">
   <button class="on" data-t="sig">إشارات الغد</button>
-  <button data-t="lab">مختبر المؤشرات</button>
   <button data-t="itr">اللحظي</button>
-  <button data-t="dis">الانضباط</button>
-  <button data-t="live">السجل الحي</button>
   <button data-t="stk">أسهمي</button>
+  <button data-t="live">السجل الحي</button>
+  <button data-t="dis">الانضباط</button>
+  <button data-t="lab">مختبر المؤشرات</button>
   <button data-t="pur">التطهير</button>
-  <button data-t="met">المنهجية</button>
   <button data-t="gls">📘 الشروحات</button>
 </div></nav>
 
@@ -371,9 +380,14 @@ details.more summary::-webkit-details-marker{display:none}
   </div>
 </section>
 
-<section id="met">
-  <h2>المنهجية</h2>
-  <div class="method">
+<section id="gls">
+  <h2>📘 الشروحات</h2>
+  <p class="lead">معاني المصطلحات والعلامات في المختبر. اضغط على أي عنوان ليظهر شرحه.</p>
+  <input type="search" id="gq" class="srch" placeholder="ابحث في الشروحات">
+  <div class="method gls">
+
+  <h3>المنهجية</h3>
+  <details class="more" id="g-met"><summary>المنهجية كاملة (كيف يعمل المختبر)</summary><div class="metin">
     <h3>خطة صفقة موحّدة</h3>
     <p>الإشارة تُحسب عند الإغلاق. الدخول في الجلسة التالية فقط إذا اخترق السعر قمة يوم الإشارة. الوقف = الدخول − {{STOPATR}} × ATR، والهدف = الدخول + {{TGTATR}} × ATR، وأقصى مدة {{HOLD}} أيام تداول ثم خروج عند الإغلاق. تُخصم تكلفة {{COST}}% لكل صفقة. إذا لامس السعر الوقف والهدف في اليوم نفسه نفترض الوقف.</p>
     <h3>فلتر السوق</h3>
@@ -393,18 +407,12 @@ details.more summary::-webkit-details-marker{display:none}
     <p>R هي مقدار المخاطرة في الصفقة (المسافة بين الدخول والوقف). +1R تعني ربحاً يساوي المخاطرة. المؤشر الجيد قد يصيب أقل من نصف المرات ويربح، إذا كانت أرباحه أكبر من خسائره.</p>
     <h3>السجل الحي</h3>
     <p>نتائج الماضي تقدير، والسجل الحي هو الحكم النهائي. لا يُرفع مؤشر إلى الثقة الكاملة قبل أن يثبت في السجل الحي أيضاً.</p>
-  </div>
-  <h3>ماسح السوق</h3>
+    <h3>ماسح السوق</h3>
     <p>يفحص الماسح الشركات النقية في قائمة المقاصد (175 شركة) بالمؤشرات نفسها وخطة الصفقة نفسها، ويحكم على كل مؤشر من نتائجه على السوق كله لا على أفضل سهم فيه، تجنباً للصدفة. لا تظهر إشارة من الماسح إلا إذا كان مؤشرها «معتمد» أو «تحت المراقبة» وكان متوسط قيمة التداول اليومية كافياً. قائمتك الخاصة تبقى كما هي وتظهر إشاراتها دائماً.</p>
-</section>
-<section id="gls">
-  <h2>📘 الشروحات</h2>
-  <p class="lead">معاني المصطلحات والعلامات في المختبر. اضغط على أي عنوان ليظهر شرحه.</p>
-  <input type="search" id="gq" class="srch" placeholder="ابحث في الشروحات">
-  <div class="method gls">
+</div></details>
 
   <h3>أحكام المؤشرات</h3>
-  <details class="more"><summary>معتمد · تحت المراقبة · مرفوض</summary>
+  <details class="more" id="g-verdict"><summary>معتمد · تحت المراقبة · مرفوض</summary>
     <p>هذا حكم على <b>المؤشر</b> نفسه، لا على السهم ولا على الشركة.</p>
     <ul>
       <li><b>معتمد:</b> ربح في فترتي البناء والاختبار، وفي فترة الاختبار {{MINTR}} صفقة على الأقل، وعامل الربح {{MINPF}} أو أكثر، ودلالة t لا تقل عن {{MINT}} (النتيجة غالباً ليست مصادفة).</li>
@@ -412,27 +420,27 @@ details.more summary::-webkit-details-marker{display:none}
       <li><b>مرفوض:</b> كان متوسط نتيجته خاسراً أو صفراً في إحدى الفترتين على الأقل؛ أي لو اتُّبع بلا تمييز لخسر في المتوسط.</li>
     </ul>
     <p>إذا ظهرت إشارة على سهم بوسم «مرفوض» فشروط المؤشر انطبقت اليوم، لكن تاريخه لا يدعم الثقة به. اعتبرها للاطلاع فقط.</p></details>
-  <details class="more"><summary>فترة البناء وفترة الاختبار</summary>
+  <details class="more" id="g-split"><summary>فترة البناء وفترة الاختبار</summary>
     <p>يُقسم التاريخ: أول {{TRAIN}}% للبناء، وآخر {{TEST}}% للاختبار (المنطقة المظللة في الرسوم). الحكم على فترة الاختبار وحدها، لأن المؤشر قد «يحفظ» الماضي فيبدو دقيقاً وهو ليس كذلك.</p></details>
-  <details class="more"><summary>المعيار العشوائي</summary>
+  <details class="more" id="g-base"><summary>المعيار العشوائي</summary>
     <p>دخول عشوائي بلا مؤشر بخطة الصفقة نفسها. هو خط الصفر الحقيقي: المؤشر الذي لا يتفوق عليه بوضوح لا قيمة له، مهما بدت نسبة إصابته جيدة.</p></details>
   <details class="more"><summary>مجلس المؤشرات</summary>
     <p>إذا اتفق مؤشران أو أكثر على السهم نفسه في اليوم نفسه تظهر إشارة واحدة باسم المجلس. والمجلس يُختبر كأي مؤشر؛ فإن لم يتفوق على المؤشرات المنفردة فلا قيمة لاتفاقها. وهذه بداية «الخلطة» التي نبنيها من مؤشرات الخبراء.</p></details>
 
   <h3>أرقام الصفقة</h3>
-  <details class="more"><summary>وحدة R</summary>
+  <details class="more" id="g-r"><summary>وحدة R</summary>
     <p>R = مقدار المخاطرة في الصفقة (المسافة بين الدخول والوقف). ‎+1R ربح يساوي ما خاطرت به، و‎−1R خسارة كاملة حتى الوقف. المؤشر الجيد قد يصيب أقل من نصف المرات ويربح إذا كانت أرباحه أكبر من خسائره.</p></details>
   <details class="more"><summary>ATR والوقف والهدف</summary>
     <p>ATR = متوسط المدى الحقيقي، أي متوسط تذبذب السهم اليومي. الوقف = الدخول − {{STOPATR}}×ATR، والهدف = الدخول + {{TGTATR}}×ATR، وأقصى مدة {{HOLD}} أيام ثم خروج عند الإغلاق. بهذا يتسع الوقف للسهم المتذبذب ويضيق للهادئ.</p></details>
   <details class="more"><summary>سعر الدخول (الاختراق)</summary>
     <p>الإشارة تُحسب عند الإغلاق، والدخول في الجلسة التالية فقط إذا اخترق السعر قمة يوم الإشارة. إن لم يُخترق خلال الجلسة تُلغى الإشارة.</p></details>
-  <details class="more"><summary>نسبة الإصابة ومتوسط الربح</summary>
+  <details class="more" id="g-win"><summary>نسبة الإصابة ومتوسط الربح</summary>
     <p>الإصابة: نسبة الصفقات الرابحة. متوسط الربح (بـ R أو %): ما تكسبه الصفقة الواحدة في المتوسط بعد خصم التكلفة. المهم هو المتوسط لا الإصابة.</p></details>
-  <details class="more"><summary>عامل الربح</summary>
+  <details class="more" id="g-pf"><summary>عامل الربح</summary>
     <p>إجمالي الأرباح ÷ إجمالي الخسائر. 1 = تعادل، وفوق 1 ربح. نشترط {{MINPF}} على الأقل لأن التنفيذ الفعلي أسوأ عادة من الاختبار.</p></details>
-  <details class="more"><summary>دلالة t</summary>
+  <details class="more" id="g-t"><summary>دلالة t</summary>
     <p>مقياس لاحتمال أن تكون النتيجة مصادفة. كلما كبر كان الربح أثبت. نشترط {{MINT}} على الأقل.</p></details>
-  <details class="more"><summary>أقصى تراجع</summary>
+  <details class="more" id="g-dd"><summary>أقصى تراجع</summary>
     <p>أكبر هبوط في الرصيد التراكمي من قمة إلى قاع (بوحدة R). يخبرك كم سلسلة خسائر يجب أن تتحملها نفسياً ومالياً.</p></details>
   <details class="more"><summary>التكلفة ({{COST}}%)</summary>
     <p>عمولة وانزلاق سعري ذهاباً وإياباً، تقدير متحفظ يُخصم من كل صفقة. ويظهر أحياناً صف بتكلفة 0.08% لو كانت عمولتك مخفّضة. التكلفة تقتل المضاربة السريعة أكثر من غيرها.</p></details>
@@ -463,6 +471,38 @@ details.more summary::-webkit-details-marker{display:none}
   <details class="more"><summary>القوة النسبية</summary>
     <p>أداء السهم مقارنة بالسوق خلال 20 و60 يوماً. السهم الأقوى من السوق في الهبوط غالباً يقود في الصعود.</p></details>
 
+  <h3>🏆 عمالقة المضاربة في المختبر</h3>
+  <p class="gnote">قواعد مضاربين أسطوريين، كتبناها شروطاً صريحة واختبرناها بخطة الصفقة الموحّدة نفسها على السوق السعودي. شهرة صاحب القاعدة لا تعفيها من الاختبار: الحكم للأرقام.</p>
+  <details class="more"><summary>جيسي ليفرمور — النقطة المحورية</summary>
+    <p>أشهر مضارب في التاريخ (أوائل القرن العشرين). درسه: لا تشترِ رخيصاً، بل اشترِ حين يخترق السهم «نقطته المحورية» بعد تجمّع هادئ، أي حين يثبت السوق أنك محق. ولا تعدّل الخاسر أبداً. في المختبر: اختراق قمة 60 يوماً بعد مدى ضيق بحجم 1.5×.</p></details>
+  <details class="more"><summary>نيكولاس دارفاس — نظرية الصناديق</summary>
+    <p>راقص محترف حوّل بضعة آلاف إلى مليوني دولار في الخمسينيات. يرى الأسهم القوية تتحرك في «صناديق» متتالية؛ يشتري عند اختراق سقف الصندوق بحجم، ووقفه تحت قاعه. في المختبر: صندوق 10 أيام مداه 8% قرب قمة السنة.</p></details>
+  <details class="more"><summary>ويليام أونيل — CAN SLIM</summary>
+    <p>مؤسس صحيفة Investor's Business Daily. درس أكبر الرابحين في قرن كامل فوجد أنهم يخترقون «قاعدة» بحجم كبير وهم قرب قممهم ويقودون السوق. قاعدته الذهبية: اقطع الخسارة عند 7–8% بلا تردد. في المختبر: اختراق قمة 35 يوماً بحجم +40% مع قوة نسبية.</p></details>
+  <details class="more"><summary>مارك مينيرفيني — قالب الاتجاه وVCP</summary>
+    <p>فاز ببطولة التداول الأمريكية 1997 بعائد 155%. لا يشتري إلا سهماً في «المرحلة الثانية» (المتوسطات مرتبة صعوداً)، وينتظر انقباض التذبذب (VCP) ثم الاختراق. في المختبر: قالب الاتجاه كاملاً + مدى 10 أيام 7% + اختراق بحجم.</p></details>
+  <details class="more"><summary>ستان واينستين — المراحل الأربع</summary>
+    <p>قسّم حياة السهم إلى أربع مراحل: قاعدة، صعود، قمة، هبوط. لا يشتري إلا عند الدخول في المرحلة الثانية فوق متوسط 30 أسبوعاً بحجم ضعف المعتاد. في المختبر: اختراق قمة 50 يوماً فوق متوسط 150 يوماً.</p></details>
+  <details class="more"><summary>ريتشارد دينيس — تجربة السلاحف</summary>
+    <p>راهن أن التداول يُعلَّم، فدرّب متطوعين («السلاحف») على قواعد صارمة فحققوا أرباحاً ضخمة. الدخول باختراق 55 يوماً، والخروج بكسر قاع 10–20 يوماً، وحجم الصفقة حسب ATR. في المختبر: الدخول في إشارات الغد، والخروج في «أسهمي».</p></details>
+  <details class="more"><summary>ليندا راشكي — الكأس المقدسة</summary>
+    <p>مضاربة محترفة منذ الثمانينيات وشريكة كونورز في كتاب Street Smarts. نمطها الأشهر: في اتجاه قوي (ADX فوق 30) يكون أول تصحيح إلى المتوسط الأسي 20 فرصة دخول. في المختبر: على الإطار اليومي وإطار الساعة.</p></details>
+  <details class="more"><summary>ألكسندر إلدر — الشاشات الثلاث</summary>
+    <p>طبيب نفسي ومتداول، كتابه «التداول من أجل العيش» من أشهر الكتب. نظامه: اتجاه الإطار الكبير أولاً، ثم تصحيح على الإطار الصغير، ثم الدخول بالاختراق. ويركّز على علم نفس المتداول وقاعدة 2% للمخاطرة. في المختبر: المتوسط الأسي 65 + مؤشر القوة.</p></details>
+  <details class="more"><summary>كريستيان كولاماغي — زخم الاختراقات</summary>
+    <p>مضارب سويدي معاصر حوّل مبلغاً صغيراً إلى ملايين بتداول الزخم. يبحث عن سهم صعد بقوة ثم استقر بهدوء فوق متوسطاته، ويشتري اختراق الاستقرار بوقف قريب تحت قاع اليوم. في المختبر: صعود 30% ثم استقرار 10 أيام ثم اختراق.</p></details>
+  <details class="more"><summary>لاري كونورز · لاري ويليامز · توبي كرابل</summary>
+    <p><b>كونورز:</b> RSI يومين للارتداد داخل الاتجاه (موجود في المختبر). <b>ويليامز:</b> بطل كأس العالم للتداول 1987؛ «اختراق التذبذب»: الشراء حين يتجاوز السعر افتتاح اليوم بنسبة من مدى أمس (في اللحظي). <b>كرابل:</b> صاحب دراسات اختراق نطاق الافتتاح ORB (في اللحظي).</p></details>
+  <details class="more" id="g-exit"><summary>التصريف والخروج (في «أسهمي»)</summary>
+    <ul>
+      <li><b>كسر قاع 10 أيام:</b> قاعدة خروج السلاحف.</li>
+      <li><b>كسر متوسط 50 بسيولة عالية:</b> قاعدة أونيل للبيع.</li>
+      <li><b>وقف شاندلير:</b> أعلى قمة 22 يوماً − 3×ATR (تشاك لوبو)؛ يرتفع مع السعر ولا ينزل.</li>
+      <li><b>انقلاب سوبرتريند</b> إلى هابط.</li>
+      <li><b>تنبيه كسر متوسط 20:</b> ليس خروجاً كاملاً، لكن شدّد الوقف.</li>
+      <li><b>تصريف جزئي:</b> عند RSI 80 فأكثر أو ابتعاد السعر 15% فوق متوسط 20؛ جنِ جزءاً واترك الباقي يجري بوقف متحرك.</li>
+    </ul></details>
+
   <h3>الانضباط والتطهير</h3>
   <details class="more"><summary>حاسبة حجم الصفقة</summary>
     <p>تحسب عدد الأسهم بحيث لا تخسر عند الوقف أكثر من نسبة المخاطرة من رأس المال (1% مثلاً). الصفقة الكبيرة والتداول بعد الخسارة أكبر مصدرين للخسارة. إذا ظهر «قف» أغلق التطبيق إلى الغد.</p></details>
@@ -482,6 +522,15 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
 });
 (function(){const q=document.getElementById('gq');if(!q)return;q.oninput=()=>{const v=q.value.trim();
 document.querySelectorAll('.gls details').forEach(d=>{const m=!v||d.textContent.includes(v);d.style.display=m?'':'none';d.open=!!v&&m;});};})();
+(function(){
+  function openG(id){const b=document.querySelector('nav button[data-t="gls"]');if(b)b.click();
+    const d=document.getElementById(id);if(d){d.open=true;setTimeout(()=>d.scrollIntoView({behavior:'smooth',block:'start'}),60);}}
+  document.querySelectorAll('.badge').forEach(x=>{x.title='اضغط لمعرفة معنى الحكم';x.addEventListener('click',e=>{e.stopPropagation();openG('g-verdict');});});
+  const map={'بوحدة R':'g-r','معامل الربح':'g-pf','الدلالة الإحصائية':'g-t','أقصى تراجع':'g-dd','نسبة الإصابة':'g-win','فترة الاختبار':'g-split'};
+  document.querySelectorAll('table.st th, table.st thead td').forEach(th=>{for(const k in map){if(th.textContent.includes(k)&&!th.querySelector('.qm')){
+    const q=document.createElement('span');q.className='qm';q.textContent='؟';q.onclick=e=>{e.stopPropagation();openG(map[k]);};th.appendChild(q);break;}}});
+  document.querySelectorAll('.exit small').forEach(x=>{const q=document.createElement('span');q.className='qm';q.textContent='؟';q.onclick=()=>openG('g-exit');x.appendChild(q);});
+})();
 const fmt=v=>v==null?'—':v.toFixed(2);
 (function(){
   const rows=[...document.querySelectorAll('#ptb tbody tr')];let store={};

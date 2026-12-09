@@ -146,6 +146,9 @@ def add_ind(b):
     d["PDC"] = pd.Series(day, index=d.index).map(last_by_day.shift(1))
     c2 = d.Close.where(d.nb == 1)
     d["RET30"] = c2.groupby(day).transform("max") / d["PDC"] - 1
+    rng_by_day = g.High.max() - g.Low.min()
+    d["PDR"] = pd.Series(day, index=d.index).map(rng_by_day.shift(1))     # مدى أمس
+    d["DOPEN"] = g.Open.transform("first")
     d["TOD"] = d.index.hour * 60 + d.index.minute
     d["DAY"] = day
     return d
@@ -153,7 +156,7 @@ def add_ind(b):
 
 ISTRAT = {
     "orb": {
-        "name": "اختراق أول 15 دقيقة (ORB)", "delay": 1,
+        "name": "اختراق أول 15 دقيقة (ORB — توبي كرابل)", "delay": 1,
         "rule": "يغلق السهم فوق أعلى سعر في أول شمعة 15 دقيقة من الجلسة، قبل الظهر، وحجم الشمعة 1.5 ضعف المعتاد، والسعر فوق VWAP.",
         "fn": lambda d: (d.nb >= 1) & (d.TOD <= M(12)) & (d.Close > d.ORH) & (d.Close.shift(1) <= d.ORH)
                         & (d.RVOL >= 1.5) & (d.Close > d.VWAP),
@@ -180,6 +183,12 @@ ISTRAT = {
         "name": "RSI يومين اللحظي", "delay": 1,
         "rule": "تشبّع بيع قصير (RSI بفترة 2 تحت 10) والسعر فوق المتوسط الأسي 50: ارتداد داخل اتجاه صاعد.",
         "fn": lambda d: (d.nb >= 3) & (d.Close > d.EMA50) & (d.RSI2 < 10) & (d.TOD <= M(13, 30)),
+    },
+    "lwvb": {
+        "name": "اختراق التذبذب (لاري ويليامز)", "delay": 1,
+        "rule": "لاري ويليامز (بطل كأس العالم للتداول 1987): يغلق السعر فوق افتتاح اليوم + 60% من مدى أمس، قبل الظهر، وفوق VWAP.",
+        "fn": lambda d: (d.nb >= 1) & (d.TOD <= M(12)) & (d.Close > d.DOPEN + 0.6 * d.PDR)
+                        & (d.Close.shift(1) <= d.DOPEN + 0.6 * d.PDR) & (d.Close > d.VWAP),
     },
     "ihm": {
         "name": "زخم أول نصف ساعة", "delay": 0,

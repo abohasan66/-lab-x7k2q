@@ -137,6 +137,22 @@ def add_indicators(df):
         flb[i] = lb[i] if (lb[i] > flb[i - 1] or cv[i - 1] < flb[i - 1]) else flb[i - 1]
         dirn[i] = 1 if cv[i] > fub[i - 1] else (-1 if cv[i] < flb[i - 1] else dirn[i - 1])
     d["STDIR"] = dirn
+    # مؤشرات العمالقة
+    d["SMA150"] = c.rolling(150).mean()
+    d["EMA20"] = c.ewm(span=20, adjust=False).mean()
+    d["EMA65"] = c.ewm(span=65, adjust=False).mean()          # نحو 13 أسبوعاً (الشاشة الأولى لإلدر)
+    d["HH10"] = h.rolling(10).max().shift(1)
+    d["LL10"] = l.rolling(10).min().shift(1)
+    d["HH35"] = h.rolling(35).max().shift(1)
+    d["HH50"] = h.rolling(50).max().shift(1)
+    d["HH55"] = h.rolling(55).max().shift(1)
+    d["HH60"] = h.rolling(60).max().shift(1)
+    d["RNG10"] = (d["HH10"] - d["LL10"]) / d["HH10"]          # ضيق القاعدة في آخر 10 أيام
+    d["RNG20"] = (h.rolling(20).max().shift(1) - l.rolling(20).min().shift(1)) / d["HH20"]
+    d["H252"] = h.rolling(252).max()
+    d["L252"] = l.rolling(252).min()
+    d["FI2"] = (delta * v).ewm(span=2, adjust=False).mean()     # مؤشر القوة لإلدر (يومين)
+    d["CHAND"] = h.rolling(22).max() - 3 * d["ATR"]             # وقف شاندلير (لوبو)
     return d
 
 # ============================================================
@@ -204,6 +220,71 @@ CORE = {
 }
 
 
+# ============================================================
+# 3ب) مؤشرات عمالقة المضاربة — قواعدهم المنشورة مكتوبة شروطاً صريحة
+#     (تبسيط أمين للقاعدة الفنية، ويُختبر بخطة الصفقة الموحّدة نفسها)
+# ============================================================
+
+def _oneil(d):
+    base = (d.Close > d.HH35) & (d.VOLR >= 1.4) & (d.Close > d.SMA50) & (d.SMA50 > d.SMA200) & (d.Close >= 0.85 * d.H252)
+    if MKT_IDX is None:
+        return base
+    m = MKT_IDX.reindex(d.index, method="ffill")
+    return base & ((d.Close / d.Close.shift(126)) > (m / m.shift(126)))
+
+
+GIANTS = {
+    "turtle": {
+        "name": "السلاحف — اختراق 55 يوماً", "who": "ريتشارد دينيس وتجربة «السلاحف» (1983)",
+        "rule": "يغلق السهم فوق أعلى قمة لـ 55 يوماً لأول مرة (النظام الثاني للسلاحف). اتباع اتجاه خالص: يُقبل كثير من الخسائر الصغيرة مقابل ركوب الموجات الكبيرة.",
+        "fn": lambda d: (d.Close > d.HH55) & (d.Close.shift(1) <= d.HH55.shift(1)),
+    },
+    "darvas": {
+        "name": "صندوق دارفاس", "who": "نيكولاس دارفاس — «كيف ربحت مليوني دولار في سوق الأسهم»",
+        "rule": "السهم قرب قمة سنته (ضمن 10%)، وتحرك آخر 10 أيام داخل «صندوق» ضيق مداه 8% أو أقل، ثم أغلق فوق سقف الصندوق بحجم 1.3 ضعف المعتاد.",
+        "fn": lambda d: (d.RNG10 <= 0.08) & (d.Close > d.HH10) & (d.Close >= 0.90 * d.H252) & (d.VOLR >= 1.3),
+    },
+    "oneil": {
+        "name": "أونيل — اختراق نقطة الارتكاز", "who": "ويليام أونيل — منهج CAN SLIM",
+        "rule": "يخترق السهم أعلى قمة لـ 35 يوماً (قاعدة 7 أسابيع) بحجم يزيد 40% على المعتاد، وهو ضمن 15% من قمة سنته، ومتوسط 50 فوق 200، وأداؤه في 6 أشهر أقوى من السوق (حرف L: القائد لا المتخلف).",
+        "fn": _oneil,
+    },
+    "minervini": {
+        "name": "مينيرفيني — قالب الاتجاه وانقباض التذبذب", "who": "مارك مينيرفيني — بطل المسابقة الأمريكية 1997، منهج SEPA",
+        "rule": "قالب الاتجاه: السعر فوق متوسط 50 فوق 150 فوق 200، ومتوسط 200 صاعد منذ شهر، والسعر أعلى من قاع سنته بـ 25% وضمن 25% من قمتها. ثم انقباض (مدى آخر 10 أيام 7% أو أقل) واختراق قمته بحجم 1.2 ضعف المعتاد.",
+        "fn": lambda d: (d.Close > d.SMA50) & (d.SMA50 > d.SMA150) & (d.SMA150 > d.SMA200) & (d.SMA200 > d.SMA200.shift(21))
+                        & (d.Close >= 1.25 * d.L252) & (d.Close >= 0.75 * d.H252)
+                        & (d.RNG10 <= 0.07) & (d.Close > d.HH10) & (d.VOLR >= 1.2),
+    },
+    "weinstein": {
+        "name": "واينستين — دخول المرحلة الثانية", "who": "ستان واينستين — «أسرار الربح في أسواق الثور والدب»",
+        "rule": "السهم يخترق أعلى قمة لـ 50 يوماً (قاعدة المرحلة الأولى) بحجم ضعف المعتاد، وهو فوق متوسط 30 أسبوعاً (150 يوماً) والمتوسط لم يعد هابطاً.",
+        "fn": lambda d: (d.Close > d.HH50) & (d.VOLR >= 2) & (d.Close > d.SMA150) & (d.SMA150 >= d.SMA150.shift(10)),
+    },
+    "holygrail": {
+        "name": "راشكي — الكأس المقدسة", "who": "ليندا برادفورد راشكي — «Street Smarts» مع لاري كونورز",
+        "rule": "اتجاه قوي (ADX فوق 30 و+DI فوق -DI)، ثم تصحيح يلمس فيه السعر المتوسط الأسي 20. الدخول باختراق قمة يوم الملامسة.",
+        "fn": lambda d: (d.ADX > 30) & (d.PDI > d.MDI) & (d.Low <= d.EMA20) & (d.Close >= d.EMA20 * 0.98) & (d.ADX >= d.ADX.shift(3)),
+    },
+    "livermore": {
+        "name": "ليفرمور — النقطة المحورية", "who": "جيسي ليفرمور — «ذكريات مضارب في الأسهم»",
+        "rule": "بعد تجمّع هادئ (مدى 20 يوماً 12% أو أقل) يخترق السهم أعلى قمة لـ 60 يوماً بحجم 1.5 ضعف المعتاد: «خط أقل مقاومة» انكشف، فلا تشترِ إلا حين يثبت السوق أنك محق.",
+        "fn": lambda d: (d.RNG20 <= 0.12) & (d.Close > d.HH60) & (d.VOLR >= 1.5),
+    },
+    "kullamagi": {
+        "name": "كولاماغي — اختراق بعد موجة قوية", "who": "كريستيان كولاماغي — من أنجح مضاربي الزخم حديثاً",
+        "rule": "صعد السهم 30% أو أكثر في الأشهر الثلاثة السابقة، ثم استقر 10 أيام في مدى ضيق (10% أو أقل) فوق متوسط 20 ومتوسط 10 فوق 20، ثم اخترق قمة الاستقرار بحجم 1.3 ضعف المعتاد.",
+        "fn": lambda d: (d.Close.shift(10) / d.Close.shift(70) - 1 >= 0.30) & (d.RNG10 <= 0.10) & (d.Close > d.HH10)
+                        & (d.SMA10 > d.SMA20) & (d.Close > d.SMA20) & (d.VOLR >= 1.3),
+    },
+    "elder": {
+        "name": "إلدر — الشاشات الثلاث", "who": "ألكسندر إلدر — «التداول من أجل العيش»",
+        "rule": "الشاشة الأولى: الاتجاه الكبير صاعد (المتوسط الأسي 65 ≈ 13 أسبوعاً أعلى من قبل أسبوع). الشاشة الثانية: تصحيح قصير (مؤشر القوة لليومين سالب). الثالثة: الدخول باختراق قمة يوم الإشارة.",
+        "fn": lambda d: (d.EMA65 > d.EMA65.shift(5)) & (d.Close > d.EMA65) & (d.FI2 < 0) & (d.FI2.shift(1) >= 0),
+    },
+}
+
+
 def _council(d):
     n = sum(b["fn"](d).fillna(False).astype(int) for b in CORE.values())
     return n >= C.COUNCIL_MIN
@@ -221,7 +302,7 @@ def _rs(d):
     return (rel20 > 0.05) & (rel60 > 0.08) & (d.Close > d.SMA50) & (d.Close > d.HH20) & (d.VOLR > 1.2)
 
 
-STRATEGIES = {**CORE, "council": {
+STRATEGIES = {**CORE, **GIANTS, "council": {
     "name": "مجلس المؤشرات",
     "rule": f"يتفق {C.COUNCIL_MIN} مؤشرات أو أكثر من المؤشرات الإحدى عشر على السهم نفسه في اليوم نفسه. نقيس هل الاتفاق يرفع الدقة فعلاً.",
     "fn": _council,
@@ -522,11 +603,17 @@ def build_report(ctx):
 
     def make_cards(sigs):
         out = ""
+        divided = False
         for s in sigs:
             vcls, vtxt = S["verdicts"][s["key"]]
+            if vcls == "bad" and not divided and out:
+                out += '<div class="divider">للاطلاع فقط — مؤشرات لم تثبت في الاختبار</div>'
+                divided = True
             st = S["oos"][s["key"]]
             rr = (s["target"] - s["trigger"]) / (s["trigger"] - s["stop"])
             agree = (" · " + "، ".join(s["agree"])) if s.get("agree") else ""
+            if s.get("also"):
+                agree += ' · <span class="tag mut">ومعه: ' + "، ".join(s["also"]) + "</span>"
             vr = s.get("volr")
             vol = f" · سيولة {bd(f'{vr:.1f}×')}" if vr is not None and vr == vr else ""
             ext = "" if s["code"] in uni_codes else ' · <span class="tag mut">خارج قائمة المقاصد</span>'
@@ -576,6 +663,7 @@ def build_report(ctx):
         row = lambda lbl, f: f'<tr><th>{lbl}</th><td>{f(a)}</td><td>{f(b)}</td></tr>'
         lab += f'''<article class="strat-card">
   <header><h3>{s["name"]}</h3><span class="badge {vcls}"><i></i>{vtxt}</span></header>
+  {('<p class="who">🏆 ' + s["who"] + '</p>') if s.get("who") else ''}
   <p class="rule">{s["rule"]}</p>
   <p class="why {vcls}">{why(vcls, a, b)}</p>
   {svg_equity(S["curves"][key], S["split"])}
@@ -623,6 +711,25 @@ def build_report(ctx):
         trend = ("pos", "صاعد") if last.SMA20 > last.SMA50 and last.Close > last.SMA50 else \
                 (("neg", "هابط") if last.SMA20 < last.SMA50 and last.Close < last.SMA50 else ("mut", "متذبذب"))
         dist = (last.HH20 / last.Close - 1) * 100
+        ex = []
+        if last.Close < last.LL10:
+            ex.append(("neg", "خروج: كسر قاع 10 أيام (قاعدة خروج السلاحف)"))
+        if last.Close < last.SMA50 and prev.Close >= prev.SMA50 and last.VOLR >= 1.5:
+            ex.append(("neg", "خروج: كسر متوسط 50 بسيولة عالية (قاعدة أونيل)"))
+        if last.STDIR == -1 and prev.STDIR == 1:
+            ex.append(("neg", "خروج: سوبرتريند انقلب هابطاً"))
+        if last.Close < last.CHAND:
+            ex.append(("neg", "خروج: الإغلاق تحت وقف شاندلير"))
+        if last.Close < last.SMA20 and prev.Close >= prev.SMA20:
+            ex.append(("warn", "تنبيه: كسر متوسط 20 اليوم — شدّد الوقف"))
+        if last.RSI >= 80 or last.Close > last.SMA20 * 1.15:
+            ex.append(("warn", "تصريف جزئي: صعود مفرط (RSI عالٍ أو بعيد عن متوسط 20) — جنِ جزءاً من الربح"))
+        if not ex:
+            ex.append(("pos", "لا إشارة خروج — ابقَ مع الاتجاه"))
+        trail = max(last.CHAND, last.LL10)
+        exits = "".join(f'<li class="{k}">{t}</li>' for k, t in ex)
+        exit_html = (f'<div class="exit"><small>التصريف والخروج (لمن يملك السهم)</small><ul>{exits}</ul>'
+                     f'<em>وقف متحرك مقترح: <b>{fmt(trail)}</b> (الأعلى بين قاع 10 أيام ووقف شاندلير: قمة 22 يوماً − 3×ATR)</em></div>')
         stocks += f'''<article class="stock">
   <header><div><h3>{S["names"][code]}</h3><span class="code">{code}</span></div>
   <div class="px"><b>{fmt(last.Close)}</b><em class="{'pos' if ch>0 else 'neg'}">{sgn(ch,2,"%")}</em></div></header>
@@ -634,6 +741,7 @@ def build_report(ctx):
     <span><small>السيولة / المتوسط</small><b>{last.VOLR:.1f}×</b></span>
     <span><small>المسافة لقمة 20 يوم</small><b>{sgn(dist,1,"%")}</b></span>
   </div>
+  {exit_html}
 </article>'''
 
     m = S.get("mkt")
@@ -782,7 +890,15 @@ def main():
 
     def pick(sigs):
         cc = {x["code"] for x in sigs if x["key"] == "council"}
-        return [x for x in sigs if x["key"] == "council" or x["code"] not in cc]
+        sigs = [x for x in sigs if x["key"] == "council" or x["code"] not in cc]
+        # بطاقة واحدة لكل سهم: أقوى مؤشر، وتُذكر بقية المؤشرات التي اتفقت معه
+        first, out = {}, []
+        for x in sigs:
+            if x["code"] in first:
+                first[x["code"]].setdefault("also", []).append(STRATEGIES[x["key"]]["name"])
+            else:
+                first[x["code"]] = x; out.append(x)
+        return out
 
     sig_mine = [x for x in signals if x["code"] in mine]
     display = pick(sig_mine)
