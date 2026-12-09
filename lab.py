@@ -540,9 +540,11 @@ def build_report(ctx):
     if m is None:
         mkt_html = ""
     elif m["ok"]:
-        mkt_html = f'<div class="mkt ok">✓ تاسي فوق متوسط 50 ({bd(m["date"])}) — السوق يسمح بإشارات الشراء</div>'
+        mname = "تاسي" if m.get("src") == "tasi" else "مؤشر السوق (محسوب من الأسهم)"
+        mkt_html = f'<div class="mkt ok">✓ {mname} فوق متوسط 50 ({bd(m["date"])}) — السوق يسمح بإشارات الشراء</div>'
     else:
-        mkt_html = f'<div class="mkt bad">✕ تاسي تحت متوسط 50 ({bd(m["date"])}) — الفلتر أوقف إشارات الشراء. عدم الدخول قرار أيضاً.</div>'
+        mname = "تاسي" if m.get("src") == "tasi" else "مؤشر السوق (محسوب من الأسهم)"
+        mkt_html = f'<div class="mkt bad">✕ {mname} تحت متوسط 50 ({bd(m["date"])}) — الفلتر أوقف إشارات الشراء. عدم الدخول قرار أيضاً.</div>'
     best = max(STRATEGIES, key=lambda k: S["oos"][k]["expR"])
     rep = {
         "{{OWNER}}": C.OWNER, "{{LAB}}": C.LAB_NAME,
@@ -602,10 +604,16 @@ def main():
         mdf, msrc = load_demo("TASI", 99) if DEMO else load_real("TASI", ticker=C.TASI_TICKER, index=True)
         if mdf is not None:
             mkt = mdf["Close"] > mdf["Close"].rolling(50).mean()
-            mkt_info = {"ok": bool(mkt.iloc[-1]), "date": str(mkt.index[-1].date())}
+            mkt_info = {"ok": bool(mkt.iloc[-1]), "date": str(mkt.index[-1].date()), "src": "tasi"}
             print(f"  ✓ فلتر تاسي ({msrc}): {'يسمح' if mkt_info['ok'] else 'يوقف'} الشراء")
         else:
-            print("  ! تعذّر تحميل تاسي — يعمل البرنامج بلا فلتر السوق")
+            # بديل: مؤشر السوق محسوباً من متوسط حركة الأسهم المحمّلة (وزن متساوٍ)
+            closes = pd.DataFrame({c: d["Close"] for c, d in frames.items()})
+            ret = closes.pct_change().clip(-0.2, 0.2).mean(axis=1).fillna(0)
+            idx_ = (1 + ret).cumprod()
+            mkt = idx_ > idx_.rolling(50).mean()
+            mkt_info = {"ok": bool(mkt.iloc[-1]), "date": str(mkt.index[-1].date()), "src": "breadth"}
+            print(f"  ✓ تعذّر تحميل تاسي؛ استُخدم مؤشر السوق المحسوب من الأسهم: {'يسمح' if mkt_info['ok'] else 'يوقف'} الشراء")
 
     # تاريخ الفصل بين فترة البناء وفترة الاختبار (موحّد لكل الأسهم)
     all_dates = sorted(set().union(*[set(d.index) for d in frames.values()]))
