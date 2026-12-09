@@ -370,13 +370,16 @@ def snapshot(frames5, names, codes_mine, verdicts):
                          "rvol": float(row.RVOL) if row.RVOL == row.RVOL else None,
                          "vwap": float(row.Close / row.VWAP - 1) * 100,
                          "orb": bool(row.Close > row.ORH and row.nb >= 1), "t": b.index[-1].strftime("%H:%M")})
+        today = (b["DAY"] == b["DAY"].iat[-1]).values
         for key, s in ISTRAT.items():
-            f = s["fn"](b).fillna(False)
-            for back in (1, 2):
-                if len(f) >= back and bool(f.iat[-back]):
-                    r2 = b.iloc[-back]
-                    sigs.append({"code": c, "name": names.get(c, c), "key": key, "t": b.index[-back].strftime("%H:%M"),
-                                 "px": float(r2.Close), "atr": float(r2.ATR), "ago": back - 1,
-                                 "mine": c in codes_mine, "rvol": float(r2.RVOL) if r2.RVOL == r2.RVOL else None})
-                    break
+            f = s["fn"](b).fillna(False).values & today
+            idx = np.flatnonzero(f)
+            if len(idx) == 0:
+                continue
+            k = idx[-1]
+            r2 = b.iloc[k]
+            sigs.append({"code": c, "name": names.get(c, c), "key": key, "t": b.index[k].strftime("%H:%M"),
+                         "t0": b.index[idx[0]].strftime("%H:%M"), "n": int(len(idx)),
+                         "active": bool(k >= len(b) - 2), "px": float(r2.Close), "atr": float(r2.ATR),
+                         "mine": c in codes_mine, "rvol": float(r2.RVOL) if r2.RVOL == r2.RVOL else None})
     return {"sigs": sigs, "rows": rows, "last": last_ts}

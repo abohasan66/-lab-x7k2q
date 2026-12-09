@@ -50,42 +50,33 @@ def main():
         sigs = snap["sigs"]
         def rank(x):
             v = verd.get(x["key"], {"cls": "bad", "expR": -9})
-            return (-{"ok": 2, "watch": 1, "bad": 0}[v["cls"]], not x["mine"], -v["expR"])
+            return (not x["active"], -{"ok": 2, "watch": 1, "bad": 0}[v["cls"]], not x["mine"], x["t"])
         sigs.sort(key=rank)
-        good = [x for x in sigs if verd.get(x["key"], {"cls": "bad"})["cls"] != "bad"]
-        rest = [x for x in sigs if x not in good]
+        good = [x for x in sigs if x["active"]]
+        rest = [x for x in sigs if not x["active"]]
 
         def card(x):
             v = verd.get(x["key"], {"cls": "bad", "txt": "غير مختبر"})
             s = I.ISTRAT[x["key"]]
             atr = x["atr"]
-            ago = "الشمعة الأخيرة" if x["ago"] == 0 else "قبل شمعة"
+            ago = "قائمة الآن" if x["active"] else "انتهت"
             return f'''<article class="sig {v["cls"]}">
   <header><div><h3>{e(x["name"])}</h3><span class="code">{e(x["code"])}{" · قائمتي" if x["mine"] else ""}</span></div>
   <span class="badge {v["cls"]}"><i></i>{e(v["txt"])}</span></header>
-  <p class="strat">{e(s["name"])} · ظهرت {e(x["t"])} ({ago})</p>
+  <p class="strat">{e(s["name"])} · ظهرت {e(x["t"])} · {ago}{" · تكررت " + str(x["n"]) + " مرات" if x["n"] > 1 else ""}</p>
   <div class="lv"><div><small>سعر الإشارة</small><b>{x["px"]:.2f}</b></div>
   <div class="st"><small>وقف تقريبي</small><b>{x["px"] - atr:.2f}</b></div>
   <div class="tg"><small>هدف تقريبي</small><b>{x["px"] + 1.5 * atr:.2f}</b></div></div>
   <footer>صفقة وهمية بتأخر 15 دقيقة · الخروج بالوقف أو الهدف أو إغلاق الجلسة{" · حجم " + format(x["rvol"], ".1f") + "×" if x["rvol"] else ""}</footer>
 </article>'''
-        body = f'<div class="tmr {"ok" if good else "mut"}"><small>{e(state)}</small><b>{len(good)} إشارة لمؤشرات مقبولة</b>' \
+        body = f'<div class="tmr {"ok" if good else "mut"}"><small>{e(state)}</small><b>{len(good)} إشارة قائمة الآن</b>' \
                f'<span>آخر شمعة <bdi>{e(asof)}</bdi> · الأسعار متأخرة نحو 10 إلى 15 دقيقة. التنفيذ والسعر اللحظي في تطبيق سهم.</span>' \
-               f'<em>{len(rest)} إشارة أخرى لمؤشرات غير معتمدة (للمراقبة فقط)</em></div>'
-        body += '<h2 class="sub">إشارات الآن</h2><div class="grid">' + ("".join(card(x) for x in good[:20]) or
-                '<div class="empty big">لا إشارات لمؤشرات مقبولة الآن. عدم الدخول قرار أيضاً.</div>') + '</div>'
+               f'<em>{len(rest)} إشارة ظهرت اليوم وانتهت شروطها (تبقى مسجّلة بوقت ظهورها)</em></div>'
+        body += '<h2 class="sub">إشارات قائمة الآن</h2><div class="grid">' + ("".join(card(x) for x in good[:20]) or
+                '<div class="empty big">لا توجد إشارة قائمة الآن.</div>') + '</div>'
         if rest:
-            body += '<details class="more"><summary>إشارات لمؤشرات غير معتمدة (' + str(len(rest)) + ')</summary><div class="grid">' + \
-                    "".join(card(x) for x in rest[:30]) + '</div></details>'
-        rows = sorted(snap["rows"], key=lambda r: -(abs(r["chg"]) if r["chg"] is not None else 0))
-        tr = ""
-        for r in rows:
-            cc = "pos" if (r["chg"] or 0) > 0 else "neg"
-            tr += (f'<tr><td>{e(r["name"])}<span class="code"> {e(r["code"])}</span></td><td><bdi>{r["px"]:.2f}</bdi></td>'
-                   f'<td class="{cc}"><bdi>{(r["chg"] or 0):+.2f}%</bdi></td><td><bdi>{r["vwap"]:+.2f}%</bdi></td>'
-                   f'<td><bdi>{(r["rvol"] or 0):.1f}×</bdi></td><td>{"✓" if r["orb"] else "—"}</td></tr>')
-        body += ('<h2 class="sub">قائمتي الآن</h2><div class="panel"><table class="tb livetb"><thead><tr><th>السهم</th><th>السعر</th>'
-                 '<th>التغير</th><th>VWAP</th><th>حجم</th><th>قمة 15د</th></tr></thead><tbody>' + tr + '</tbody></table></div>')
+            body += '<h2 class="sub">ظهرت اليوم وانتهت (' + str(len(rest)) + ')</h2><div class="grid">' + \
+                    "".join(card(x) for x in rest[:40]) + '</div>'
     page = f'''<!doctype html><html lang="ar" dir="rtl">{head}<body>
 <div class="top"><div class="wrap"><div class="brand"><div><h1>الجلسة الآن <span>◆</span></h1>
 <div class="owner">{e(C.OWNER)}</div></div><div class="asof">آخر شمعة<b><bdi>{e(asof)}</bdi></b>حُدِّث <bdi>{now.strftime("%H:%M")}</bdi></div></div>

@@ -549,8 +549,8 @@ def build_report(ctx):
         scan_cards = make_cards(S["scan"])
     else:
         scan_cards = '<div class="empty big">لا توجد فرص من الماسح تجتاز شروط السيولة والاعتماد اليوم.</div>'
-    scan_note = (f'فُحص {S["nscan"]} سهماً من قائمة المقاصد. تُعرض فقط الإشارات التي مؤشرها «معتمد» أو «تحت المراقبة» '
-                 f'وسيولتها كافية. أُخفيت {S["scan_hidden"]} إشارة لمؤشرات مرفوضة أو سيولة ضعيفة.')
+    scan_note = (f'فُحص {S["nscan"]} سهماً من قائمة المقاصد. يظهر هنا كل سهم انطبقت عليه شروط مؤشر وسيولته كافية، '
+                 f'وعلى كل بطاقة وسم يبيّن حالة المؤشر: معتمد أو تحت المراقبة أو مرفوض.')
 
     # --- اللحظي
     intra_html = I.render(S.get("intra"), {"fmt": fmt, "sgn": sgn, "bd": bd, "svg": svg_equity, "why": why})
@@ -791,7 +791,7 @@ def main():
     def liquid(x):
         d = frames[x["code"]]
         return float((d["Close"] * d["Volume"]).rolling(20).mean().iat[-1]) >= C.SCAN_MIN_VALUE
-    scan_ok = [x for x in sig_scan_all if x["w"] >= 1 and liquid(x)][:C.SCAN_TOP]
+    scan_ok = [x for x in sig_scan_all if liquid(x)][:C.SCAN_TOP]   # كل سهم انطبقت شروطه يظهر، ووسم المؤشر يبيّن حالته
     scan_hidden = len(sig_scan_all) - len(scan_ok)
     print(f"  ▸ الماسح: {len(sig_scan_all)} إشارة، عُرض منها {len(scan_ok)}")
 
@@ -827,7 +827,7 @@ def main():
             print("  ! تعذّر تشغيل إطار الساعة:", e)
 
     j = seed_demo_journal(frames, names) if DEMO and not os.path.exists(journal_path()) else load_journal()
-    j = update_journal(j, frames, names, sig_mine + scan_ok)
+    j = update_journal(j, frames, names, sig_mine + [x for x in scan_ok if x["w"] >= 1])
     j.to_csv(journal_path(), index=False, encoding="utf-8-sig")
 
     html = build_report({
