@@ -146,6 +146,12 @@ table.tb thead th{color:var(--t3);font-weight:500;font-size:12px}
 .vals i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-left:4px;vertical-align:middle}
 .vals b{color:var(--t1);font-weight:600}
 .foot{color:var(--t3);font-size:11.5px;text-align:center;padding:20px 0 30px;border-top:1px solid var(--line)}
+h2.sub{font-size:16px;margin:18px 0 8px}
+.srch{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;margin-bottom:10px;background:#fff}
+#ptb th,#ptb td{padding:8px 3px}#ptb td:first-child{white-space:normal;line-height:1.5}#ptb td:first-child .code{display:block}
+input.sh{width:68px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;text-align:center;background:#fff}
+.ptot{margin:6px 0 10px;font-size:14px}.ptot b{font-size:18px}
+td.amt{font-weight:600}
 </style>
 </head>
 <body>
@@ -167,7 +173,8 @@ table.tb thead th{color:var(--t3);font-weight:500;font-size:12px}
   <button class="on" data-t="sig">إشارات الغد</button>
   <button data-t="lab">مختبر المؤشرات</button>
   <button data-t="live">السجل الحي</button>
-  <button data-t="stk">الأسهم</button>
+  <button data-t="stk">أسهمي</button>
+  <button data-t="pur">التطهير</button>
   <button data-t="met">المنهجية</button>
 </div></nav>
 
@@ -176,7 +183,11 @@ table.tb thead th{color:var(--t3);font-weight:500;font-size:12px}
   <h2>إشارات جلسة الغد</h2>
   <p class="lead">مرتبة بقوة المؤشر. ضع أمر الشراء عند سعر الدخول؛ إن لم يُخترق خلال الجلسة تُلغى الإشارة. تحقق من السعر اللحظي في تطبيق الوسيط قبل التنفيذ.</p>
   {{MKT}}
+  <h2 class="sub">قائمتي</h2>
   <div class="grid">{{CARDS}}</div>
+  <h2 class="sub">الماسح — فرص من السوق</h2>
+  <p class="lead">{{SCANNOTE}}</p>
+  <div class="grid">{{SCANCARDS}}</div>
 </section>
 
 <section id="lab">
@@ -210,6 +221,17 @@ table.tb thead th{color:var(--t3);font-weight:500;font-size:12px}
   <div class="grid">{{STOCKS}}</div>
 </section>
 
+<section id="pur">
+  <h2>التطهير</h2>
+  <p class="lead">المبلغ لكل سهم منقول من دراسة المقاصد (2024)، وهو للمعلومة وليس فتوى. اكتب عدد أسهمك في أي شركة فيظهر المبلغ. راجع منهجية الدراسة لمعرفة وقت احتساب التطهير ومحله، ودقّق الأرقام من المصدر قبل الاعتماد عليها.</p>
+  <div class="panel">
+    <input type="search" id="q" class="srch" placeholder="ابحث باسم السهم أو رمزه">
+    <div class="ptot">إجمالي التطهير: <b id="ptot">0.00</b> ريال</div>
+    <table class="tb" id="ptb"><thead><tr><th>السهم</th><th>لكل سهم</th><th>عدد أسهمك</th><th>المبلغ</th></tr></thead>
+    <tbody>{{PURROWS}}</tbody></table>
+  </div>
+</section>
+
 <section id="met">
   <h2>المنهجية</h2>
   <div class="method">
@@ -233,6 +255,8 @@ table.tb thead th{color:var(--t3);font-weight:500;font-size:12px}
     <h3>السجل الحي</h3>
     <p>نتائج الماضي تقدير، والسجل الحي هو الحكم النهائي. لا يُرفع مؤشر إلى الثقة الكاملة قبل أن يثبت في السجل الحي أيضاً.</p>
   </div>
+  <h3>ماسح السوق</h3>
+    <p>يفحص الماسح الشركات النقية في قائمة المقاصد (175 شركة) بالمؤشرات نفسها وخطة الصفقة نفسها، ويحكم على كل مؤشر من نتائجه على السوق كله لا على أفضل سهم فيه، تجنباً للصدفة. لا تظهر إشارة من الماسح إلا إذا كان مؤشرها «معتمد» أو «تحت المراقبة» وكان متوسط قيمة التداول اليومية كافياً. قائمتك الخاصة تبقى كما هي وتظهر إشاراتها دائماً.</p>
 </section>
 </main>
 
@@ -245,6 +269,17 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   scrollTo({top:document.querySelector('nav').offsetTop,behavior:'smooth'});
 });
 const fmt=v=>v==null?'—':v.toFixed(2);
+(function(){
+  const rows=[...document.querySelectorAll('#ptb tbody tr')];let store={};
+  try{store=JSON.parse(localStorage.getItem('sh')||'{}')}catch(e){}
+  function calc(){let tot=0;rows.forEach(r=>{const i=r.querySelector('input'),n=+i.value||0,a=n*(+i.dataset.p);
+    r.querySelector('.amt').textContent=n?a.toFixed(2):'—';tot+=a;store[i.dataset.c]=i.value});
+    document.getElementById('ptot').textContent=tot.toFixed(2);
+    try{localStorage.setItem('sh',JSON.stringify(store))}catch(e){}}
+  rows.forEach(r=>{const i=r.querySelector('input');if(store[i.dataset.c])i.value=store[i.dataset.c];i.oninput=calc});
+  document.getElementById('q').oninput=e=>{const v=e.target.value.trim();rows.forEach(r=>r.style.display=r.dataset.n.includes(v)?'':'none')};
+  calc();
+})();
 document.querySelectorAll('svg.chart').forEach(svg=>{
   const box=document.createElement('div');box.className='chart-box';svg.parentNode.insertBefore(box,svg);box.appendChild(svg);
   const tip=document.createElement('div');tip.className='tip';box.appendChild(tip);

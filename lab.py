@@ -15,6 +15,15 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE, "data")
 DEMO = "--demo" in sys.argv
 
+
+def load_universe():
+    """قائمة الماسح: الشركات النقية من دراسة المقاصد (ملف universe.csv)."""
+    path = os.path.join(BASE, getattr(C, "UNIVERSE_FILE", "universe.csv"))
+    if not os.path.exists(path):
+        return []
+    df = pd.read_csv(path, dtype={"code": str}, encoding="utf-8-sig")
+    return [(r.code.strip(), r["name"].strip(), float(r.purif)) for _, r in df.iterrows()]
+
 # ============================================================
 # 1) البيانات
 # ============================================================
@@ -416,18 +425,22 @@ def build_report(ctx):
     tpl = open(os.path.join(BASE, "template.html"), encoding="utf-8").read()
 
     # --- إشارات الغد
-    cards = ""
-    for s in S["signals"]:
-        vcls, vtxt = S["verdicts"][s["key"]]
-        st = S["oos"][s["key"]]
-        rr = (s["target"] - s["trigger"]) / (s["trigger"] - s["stop"])
-        agree = (" · " + "، ".join(s["agree"])) if s.get("agree") else ""
-        vr = s.get("volr")
-        vol = f" · سيولة {bd(f'{vr:.1f}×')}" if vr is not None and vr == vr else ""
-        cards += f'''<article class="sig {vcls}">
+    uni_codes = S["uni_codes"]
+
+    def make_cards(sigs):
+        out = ""
+        for s in sigs:
+            vcls, vtxt = S["verdicts"][s["key"]]
+            st = S["oos"][s["key"]]
+            rr = (s["target"] - s["trigger"]) / (s["trigger"] - s["stop"])
+            agree = (" · " + "، ".join(s["agree"])) if s.get("agree") else ""
+            vr = s.get("volr")
+            vol = f" · سيولة {bd(f'{vr:.1f}×')}" if vr is not None and vr == vr else ""
+            ext = "" if s["code"] in uni_codes else ' · <span class="tag mut">خارج قائمة المقاصد</span>'
+            out += f'''<article class="sig {vcls}">
   <header><div><h3>{s["name"]}</h3><span class="code">{s["code"]}</span></div>
   <span class="badge {vcls}"><i></i>{vtxt}</span></header>
-  <p class="strat">{STRATEGIES[s["key"]]["name"]}{agree}</p>
+  <p class="strat">{STRATEGIES[s["key"]]["name"]}{agree}{ext}</p>
   <div class="lv">
     <div><small>دخول فوق</small><b>{fmt(s["trigger"])}</b></div>
     <div class="st"><small>وقف</small><b>{fmt(s["stop"])}</b><em>{sgn((s["stop"]/s["trigger"]-1)*100,1,"%")}</em></div>
@@ -436,8 +449,23 @@ def build_report(ctx):
   <footer>عائد/مخاطرة {rr:.1f} · صلاحية يوم واحد · مدة الصفقة {C.HOLD_DAYS} أيام{vol}<br>
   سجل المؤشر في فترة الاختبار: إصابة {st["win"]:.0f}% · متوسط {sgn(st["expR"],2,"R")} · {st["n"]} صفقة</footer>
 </article>'''
-    if not cards:
-        cards = '<div class="empty big">لا توجد إشارات لجلسة الغد. عدم الدخول قرار أيضاً.</div>'
+        return out
+
+    cards = make_cards(S["signals"]) or '<div class="empty big">لا توجد إشارات في قائمتك لجلسة الغد. عدم الدخول قرار أيضاً.</div>'
+    if S["scan"]:
+        scan_cards = make_cards(S["scan"])
+    else:
+        scan_cards = '<div class="empty big">لا توجد فرص من الماسح تجتاز شروط السيولة والاعتماد اليوم.</div>'
+    scan_note = (f'فُحص {S["nscan"]} سهماً من قائمة المقاصد. تُعرض فقط الإشارات التي مؤشرها «معتمد» أو «تحت المراقبة» '
+                 f'وسيولتها كافية. أُخفيت {S["scan_hidden"]} إشارة لمؤشرات مرفوضة أو سيولة ضعيفة.')
+
+    # --- التطهير
+    prow = ""
+    for code, name, pu in S["universe"]:
+        prow += (f'<tr data-n="{name} {code}"><td>{name}<span class="code"> {code}</span></td>'
+                 f'<td>{bd(f"{pu:.2f}")}</td>'
+                 f'<td><input type="number" min="0" inputmode="numeric" class="sh" data-c="{code}" data-p="{pu}" placeholder="0"></td>'
+                 f'<td class="amt">—</td></tr>')
 
     # --- مختبر المؤشرات
     lab = ""
@@ -520,13 +548,13 @@ def build_report(ctx):
         "{{OWNER}}": C.OWNER, "{{LAB}}": C.LAB_NAME,
         "{{ASOF}}": bd(S["asof"]), "{{GEN}}": bd(S["gen"]),
         "{{DEMO}}": '<div class="demo">نموذج للمعاينة ببيانات تجريبية مولّدة — الأرقام والأسعار لا تمثل أي سهم حقيقي</div>' if DEMO else "",
-        "{{NSIG}}": str(len(S["signals"])), "{{NSTOCKS}}": str(len(S["frames"])),
+        "{{NSIG}}": str(len(S["signals"]) + len(S["scan"])), "{{NSTOCKS}}": str(S["nall"]),
         "{{NOK}}": str(sum(1 for v in S["verdicts"].values() if v[0] == "ok")),
         "{{LIVEACC}}": f'{(tot_w/tot_n*100 if tot_n else 0):.0f}%', "{{LIVEN}}": str(tot_n),
         "{{TODAYW}}": str(tw), "{{TODAYL}}": str(tl), "{{TODAYD}}": bd(last_day or "—"),
         "{{PEND}}": str(len(pend)),
         "{{BEST}}": STRATEGIES[best]["name"],
-        "{{MKT}}": mkt_html, "{{NSTRAT}}": str(len(STRATEGIES)), "{{CARDS}}": cards, "{{LABCARDS}}": lab, "{{LIVEROWS}}": live_rows, "{{JROWS}}": jrows or
+        "{{MKT}}": mkt_html, "{{SCANCARDS}}": scan_cards, "{{SCANNOTE}}": scan_note, "{{PURROWS}}": prow, "{{NSTRAT}}": str(len(STRATEGIES)), "{{CARDS}}": cards, "{{LABCARDS}}": lab, "{{LIVEROWS}}": live_rows, "{{JROWS}}": jrows or
             '<tr><td colspan="5" class="empty">يبدأ السجل من أول تشغيل، ويكبر يوماً بعد يوم</td></tr>',
         "{{STOCKS}}": stocks,
         "{{BASEEXP}}": sgn(base["expR"], 2), "{{BASEWIN}}": f'{base["win"]:.0f}%',
@@ -547,13 +575,24 @@ def build_report(ctx):
 def main():
     print(f"◆ {C.LAB_NAME} — {'وضع المعاينة التجريبي' if DEMO else 'بيانات حقيقية'}")
     names = {c: n for c, n in C.WATCHLIST}
+    mine = [c for c, _ in C.WATCHLIST]
+    universe = load_universe()
+    uni_codes = {c for c, _, _ in universe}
+    for c, n, _ in universe:
+        names.setdefault(c, n)
+    todo = list(C.WATCHLIST) + [(c, n) for c, n, _ in universe if c not in mine]
     frames = {}
-    for k, (code, name) in enumerate(C.WATCHLIST):
+    for k, (code, name) in enumerate(todo):
         df, src = load_demo(code, k + 1) if DEMO else load_real(code)
         if df is None:
             continue
-        frames[code] = add_indicators(df)
-        print(f"  ✓ {code} {name}: {len(df)} يوم ({src})")
+        try:
+            frames[code] = add_indicators(df)
+        except Exception as e:
+            print(f"  ✗ {code}: تعذّر حساب المؤشرات ({e})"); continue
+        if k < len(mine) or src != "live":
+            print(f"  ✓ {code} {name}: {len(df)} يوم ({src})")
+    print(f"  ✓ تم تحميل {len(frames)} من {len(todo)} سهماً")
     if not frames:
         print("لا توجد بيانات. تحقق من الاتصال بالإنترنت."); return
 
@@ -607,16 +646,30 @@ def main():
                                 "w": weight[verdicts[key][0]], "e": OOS[key]["expR"],
                                 "volr": float(d["VOLR"].iat[-1]), "agree": agree})
     signals.sort(key=lambda x: (-x["w"], -x["e"]))
-    council_codes = {x["code"] for x in signals if x["key"] == "council"}
-    display = [x for x in signals if x["key"] == "council" or x["code"] not in council_codes]
+
+    def pick(sigs):
+        cc = {x["code"] for x in sigs if x["key"] == "council"}
+        return [x for x in sigs if x["key"] == "council" or x["code"] not in cc]
+
+    sig_mine = [x for x in signals if x["code"] in mine]
+    display = pick(sig_mine)
+    # الماسح: بقية السوق (النقي شرعاً) — بشرط سيولة كافية ومؤشر غير مرفوض
+    sig_scan_all = pick([x for x in signals if x["code"] not in mine])
+    def liquid(x):
+        d = frames[x["code"]]
+        return float((d["Close"] * d["Volume"]).rolling(20).mean().iat[-1]) >= C.SCAN_MIN_VALUE
+    scan_ok = [x for x in sig_scan_all if x["w"] >= 1 and liquid(x)][:C.SCAN_TOP]
+    scan_hidden = len(sig_scan_all) - len(scan_ok)
+    print(f"  ▸ الماسح: {len(sig_scan_all)} إشارة، عُرض منها {len(scan_ok)}")
 
     j = seed_demo_journal(frames, names) if DEMO and not os.path.exists(journal_path()) else load_journal()
-    j = update_journal(j, frames, names, signals)
+    j = update_journal(j, frames, names, sig_mine + scan_ok)
     j.to_csv(journal_path(), index=False, encoding="utf-8-sig")
 
     html = build_report({
-        "signals": display, "mkt": mkt_info, "verdicts": verdicts, "is": IS, "oos": OOS, "curves": curves,
-        "split": split, "base": base, "journal": j, "frames": frames, "names": names,
+        "signals": display, "scan": scan_ok, "scan_hidden": scan_hidden, "nscan": len([c for c in frames if c in uni_codes]),
+        "nall": len(frames), "universe": universe, "uni_codes": uni_codes, "mkt": mkt_info, "verdicts": verdicts, "is": IS, "oos": OOS, "curves": curves,
+        "split": split, "base": base, "journal": j, "frames": {c: frames[c] for c in mine if c in frames}, "names": names,
         "asof": str(asof.date()), "gen": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
     })
     out_dir = C.OUTPUT_DIR if os.path.isabs(C.OUTPUT_DIR) else os.path.join(BASE, C.OUTPUT_DIR)
