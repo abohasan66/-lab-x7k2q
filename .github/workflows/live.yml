@@ -1,15 +1,16 @@
 name: live-session
 on:
   schedule:
-    - cron: "*/10 7-11 * * 0-4"   # 10:00-14:59 Riyadh, Sunday to Thursday
-  workflow_dispatch:
+    - cron: "55 6 * * 0-4"   # 09:55 بتوقيت الرياض: يبدأ السلسلة
+  workflow_dispatch:   # يبدأ سلسلة تحديث ذاتية: كل تشغيل يستدعي التالي بعد ~5 دقائق حتى نهاية الجلسة
 permissions:
   contents: read
   pages: write
   id-token: write
+  actions: write
 concurrency:
   group: live
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -40,3 +41,23 @@ jobs:
     steps:
       - id: d
         uses: actions/deploy-pages@v4
+  next:
+    # تشغيل مستمر: يستدعي التحديث التالي ما دامت الجلسة مفتوحة (الأحد-الخميس، قبل 14:55 بتوقيت الرياض)
+    needs: [deploy]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait then trigger next update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 170
+          H=$(TZ=Asia/Riyadh date +%H); M=$(TZ=Asia/Riyadh date +%M); D=$(TZ=Asia/Riyadh date +%u)
+          MIN=$((10#$H*60+10#$M))
+          # %u: الأحد=7، الاثنين=1 ... الخميس=4
+          if { [ "$D" -le 4 ] || [ "$D" -eq 7 ]; } && [ "$MIN" -ge 590 ] && [ "$MIN" -lt 895 ]; then
+            gh api -X POST "repos/${{ github.repository }}/actions/workflows/live.yml/dispatches" -f ref=main
+            echo "dispatched next"
+          else
+            echo "outside session; chain stops"
+          fi
