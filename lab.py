@@ -154,6 +154,65 @@ def add_indicators(df):
     d["L252"] = l.rolling(252).min()
     d["FI2"] = (delta * v).ewm(span=2, adjust=False).mean()     # مؤشر القوة لإلدر (يومين)
     d["CHAND"] = h.rolling(22).max() - 3 * d["ATR"]             # وقف شاندلير (لوبو)
+    return course_cols(d)
+
+# ============================================================
+# 2ب) قواعد «دورة احتراف المضاربة (23)» — تحسب أعمدة الإشارة ووقف الدورة
+# ============================================================
+
+def course_cols(d):
+    o, h, l, c = d["Open"].values, d["High"].values, d["Low"].values, d["Close"].values
+    v, atr, volr = d["Volume"].values, d["ATR"].values, d["VOLR"].values
+    n = len(d)
+    up = (d["SMA50"] > d["SMA50"].shift(10)).fillna(False).values      # المسار العام صاعد
+    above50 = (d["Close"] > d["SMA50"]).fillna(False).values
+    bull, bear = c > o, c < o
+    vmax60 = pd.Series(v).rolling(60).max().shift(1).values
+    exp_sig, exp_stop = np.zeros(n, bool), np.full(n, np.nan)
+    vol_sig, vol_stop = np.zeros(n, bool), np.full(n, np.nan)
+    fb_sig, fb_stop = np.zeros(n, bool), np.full(n, np.nan)
+    hr_sig, hr_stop = np.zeros(n, bool), np.full(n, np.nan)
+    zones = []    # مناطق انفجار نشطة: [قمة المنطقة، قاعها، آخر يوم صلاحية، استُخدمت]
+    vols = []     # شموع كميات نشطة: [قمتها، قاعها، آخر يوم صلاحية]
+    ll20 = d["LL20"].values
+    for i in range(3, n):
+        a = atr[i]
+        if a != a:
+            continue
+        # 1) الانفجار السعري: 3 شموع شرائية متتالية وحركة لا تقل عن 2×ATR
+        if bull[i] and bull[i - 1] and bull[i - 2] and c[i] - o[i - 2] >= 2 * a and not (bull[i - 3] and c[i - 1] - o[i - 3] >= 2 * a):
+            for j in range(i - 3, max(i - 13, -1), -1):          # أول شمعة بيعية قبل الانفجار = بدايته
+                if bear[j]:
+                    zones.append([h[j], l[j], i + 40, False, i]); break
+        if up[i]:
+            for z in zones:
+                if not z[3] and z[4] < i <= z[2] and l[i] <= z[0] and c[i] > z[0] and bull[i] and l[i] >= z[1]:
+                    exp_sig[i] = True; exp_stop[i] = z[1]; z[3] = True; break
+        zones = [z for z in zones if i < z[2] and not z[3] and c[i] >= z[1]]
+        # 2) شمعة الكميات: أعلى حجم في 60 يوماً و2.5 ضعف المعتاد، ثم أول إغلاق فوق قمتها
+        if volr[i] >= 2.5 and v[i] > vmax60[i]:
+            vols.append([h[i], l[i], i + 60, i])
+        if up[i] and above50[i]:
+            for z in vols:
+                if z[3] < i and c[i] > z[0] and c[i - 1] <= z[0]:
+                    vol_sig[i] = True; vol_stop[i] = z[1]; z[2] = -1; break
+        vols = [z for z in vols if i < z[2]]
+        # 3) الكسر الوهمي: شمعة تكسر قاع 20 يوماً، ثم إغلاق فوق قمة شمعة الكسر خلال 3 أيام
+        if up[i] and bull[i]:
+            for b in (i - 1, i - 2, i - 3):
+                if b > 0 and ll20[b] == ll20[b] and l[b] < ll20[b] and c[i] > h[b] and c[i - 1] <= h[b]:
+                    fb_sig[i] = True; fb_stop[i] = l[b:i + 1].min(); break
+        # 4) مصيدة الهرامي: أم ثم جنين داخلها، ثم كسر قاع الأم، ثم إغلاق فوق قمة الأم
+        if up[i] and bull[i]:
+            for m in range(i - 3, max(i - 9, 0), -1):
+                if h[m + 1] <= h[m] and l[m + 1] >= l[m] and (h[m] - l[m]) >= 0.8 * a:
+                    seg = slice(m + 2, i)
+                    if (l[seg] < l[m]).any() and (c[m + 1:i] <= h[m]).all() and c[i] > h[m]:
+                        hr_sig[i] = True; hr_stop[i] = l[m + 1:i + 1].min(); break
+    d["CRS_EXP"], d["CRS_EXP_STOP"] = exp_sig, exp_stop
+    d["CRS_VOL"], d["CRS_VOL_STOP"] = vol_sig, vol_stop
+    d["CRS_FB"], d["CRS_FB_STOP"] = fb_sig, fb_stop
+    d["CRS_HR"], d["CRS_HR_STOP"] = hr_sig, hr_stop
     return d
 
 # ============================================================
@@ -286,6 +345,34 @@ GIANTS = {
 }
 
 
+# ============================================================
+# 3ج) استراتيجيات الدورات — كل دورة مجموعة، ويُضاف غيرها لاحقاً بالطريقة نفسها
+# ============================================================
+CRS1 = "دورة احتراف المضاربة (23)"
+COURSES = {
+    "crs_exp": {
+        "name": "العودة لمنطقة الانفجار السعري", "course": CRS1, "lesson": "الدرسان 1 و4",
+        "rule": "انفجار سعري لأعلى (3 شموع شرائية متتالية تقطع 2×ATR أو أكثر)، وبدايته أول شمعة بيعية قبله. خلال 40 يوماً يعود السعر فيلمس منطقة البداية ولا يغلق تحتها، ثم تغلق شمعة شرائية فوقها، والمسار العام صاعد (متوسط 50 صاعد).",
+        "fn": lambda d: d.CRS_EXP,
+    },
+    "crs_vol": {
+        "name": "اختراق شمعة الكميات", "course": CRS1, "lesson": "الدروس 1 و2 و4",
+        "rule": "شمعة كميات عالية (أعلى حجم في 60 يوماً و2.5 ضعف المعتاد)، ثم أول إغلاق فوق قمتها خلال 60 يوماً، والسعر فوق متوسط 50 والمسار صاعد.",
+        "fn": lambda d: d.CRS_VOL,
+    },
+    "crs_fb": {
+        "name": "الكسر الوهمي", "course": CRS1, "lesson": "الدرس 3",
+        "rule": "شمعة تكسر قاع 20 يوماً، ثم تعود شمعة شرائية خلال 3 أيام وتغلق فوق قمة شمعة الكسر، والمسار العام صاعد. وقف الدورة: أدنى نقطة في الكسر.",
+        "fn": lambda d: d.CRS_FB,
+    },
+    "crs_hr": {
+        "name": "مصيدة الهرامي", "course": CRS1, "lesson": "الدرس 3",
+        "rule": "شمعة أم ثم شمعة جنين داخلها، ثم يُكسر قاع الأم، ثم يعود السعر ويغلق فوق قمة الأم خلال أيام قليلة، والمسار العام صاعد.",
+        "fn": lambda d: d.CRS_HR,
+    },
+}
+
+
 def _council(d):
     n = sum(b["fn"](d).fillna(False).astype(int) for b in CORE.values())
     return n >= C.COUNCIL_MIN
@@ -303,7 +390,7 @@ def _rs(d):
     return (rel20 > 0.05) & (rel60 > 0.08) & (d.Close > d.SMA50) & (d.Close > d.HH20) & (d.VOLR > 1.2)
 
 
-STRATEGIES = {**CORE, **GIANTS, "council": {
+STRATEGIES = {**CORE, **GIANTS, **COURSES, "council": {
     "name": "مجلس المؤشرات",
     "rule": f"يتفق {C.COUNCIL_MIN} مؤشرات أو أكثر من المؤشرات الإحدى عشر على السهم نفسه في اليوم نفسه. نقيس هل الاتفاق يرفع الدقة فعلاً.",
     "fn": _council,
@@ -411,6 +498,14 @@ OWN = {
                   "stop0": lambda r, e: r.Low - 0.5 * r.ATR, "tgt": lambda r, e: e + 3 * r.ATR, "hold": 20},
     "kullamagi": {"txt": "وقف تحت قاع يوم الإشارة، ثم ركوب الموجة حتى إغلاق تحت متوسط 10",
                   "stop0": lambda r, e: r.Low, "exit": lambda d: d.Close < d.SMA10, "hold": 120},
+    "crs_exp":   {"txt": "وقف الدورة تحت قاع منطقة بداية الانفجار، وهدف 2R، ومدة 10 أيام (الهدف والمدة من عندنا؛ الدورة لا تحددهما)",
+                  "stop0": lambda r, e: r.CRS_EXP_STOP, "tgt": lambda r, e: e + 2 * (e - r.CRS_EXP_STOP), "hold": 10},
+    "crs_vol":   {"txt": "وقف الدورة تحت قاع شمعة الكميات، وهدف 2R، ومدة 10 أيام (الهدف والمدة من عندنا)",
+                  "stop0": lambda r, e: r.CRS_VOL_STOP, "tgt": lambda r, e: e + 2 * (e - r.CRS_VOL_STOP), "hold": 10},
+    "crs_fb":    {"txt": "وقف الدورة تحت أدنى نقطة في الكسر الوهمي، وهدف 2R، ومدة 10 أيام (الهدف والمدة من عندنا)",
+                  "stop0": lambda r, e: r.CRS_FB_STOP, "tgt": lambda r, e: e + 2 * (e - r.CRS_FB_STOP), "hold": 10},
+    "crs_hr":    {"txt": "وقف تحت أدنى نقطة في النموذج، وهدف 2R، ومدة 10 أيام (الهدف والمدة من عندنا)",
+                  "stop0": lambda r, e: r.CRS_HR_STOP, "tgt": lambda r, e: e + 2 * (e - r.CRS_HR_STOP), "hold": 10},
 }
 
 
@@ -746,16 +841,16 @@ def build_report(ctx):
                 f'<tr><th>الدلالة الإحصائية t</th><td>{sgn(a["t"],1)}</td><td>{sgn(b["t"],1)}</td></tr>'
                 f'</table><em>متوسط مدة الصفقة: {o["hold"]:.0f} يوم تداول</em></div>')
 
-    lab = ""
+    lab, crs = "", ""
     base = S["base"]
     for key, s in STRATEGIES.items():
         vcls, vtxt = S["verdicts"][key]
         a, b = S["is"][key], S["oos"][key]
         edge = b["expR"] - base["expR"]
         row = lambda lbl, f: f'<tr><th>{lbl}</th><td>{f(a)}</td><td>{f(b)}</td></tr>'
-        lab += f'''<article class="strat-card">
+        card = f'''<article class="strat-card">
   <header><h3>{s["name"]}</h3><span class="badge {vcls}"><i></i>{vtxt}</span></header>
-  {('<p class="who">🏆 ' + s["who"] + '</p>') if s.get("who") else ''}
+  {('<p class="who">🏆 ' + s["who"] + '</p>') if s.get("who") else ''}{('<p class="who">📚 ' + s["course"] + ' — ' + s["lesson"] + '</p>') if s.get("course") else ''}
   <p class="rule">{s["rule"]}</p>
   <p class="why {vcls}">{why(vcls, a, b)}</p>
   {svg_equity(S["curves"][key], S["split"])}
@@ -772,6 +867,10 @@ def build_report(ctx):
   <p class="edge">الأفضلية على الدخول العشوائي في فترة الاختبار: <b class="{'pos' if edge>0 else 'neg'}">{sgn(edge,2,"R")}</b> لكل صفقة</p>
   {own_html(key)}
 </article>'''
+        if s.get("course"):
+            crs += card
+        else:
+            lab += card
 
     # --- السجل الحي
     j = S["journal"]
@@ -869,7 +968,7 @@ def build_report(ctx):
         "{{TODAYW}}": str(tw), "{{TODAYL}}": str(tl), "{{TODAYD}}": bd(last_day or "—"),
         "{{PEND}}": str(len(pend)),
         "{{BEST}}": STRATEGIES[best]["name"],
-        "{{MKT}}": mkt_html, "{{TODAY}}": today_html, "{{INTRA}}": intra_html, "{{SCANCARDS}}": scan_cards, "{{SCANNOTE}}": scan_note, "{{PURROWS}}": prow, "{{NSTRAT}}": str(len(STRATEGIES)), "{{CARDS}}": cards, "{{LABCARDS}}": lab, "{{LIVEROWS}}": live_rows, "{{JROWS}}": jrows or
+        "{{MKT}}": mkt_html, "{{TODAY}}": today_html, "{{INTRA}}": intra_html, "{{SCANCARDS}}": scan_cards, "{{SCANNOTE}}": scan_note, "{{PURROWS}}": prow, "{{NSTRAT}}": str(len(STRATEGIES)), "{{CARDS}}": cards, "{{LABCARDS}}": lab, "{{CRSCARDS}}": crs, "{{LIVEROWS}}": live_rows, "{{JROWS}}": jrows or
             '<tr><td colspan="5" class="empty">يبدأ السجل من أول تشغيل، ويكبر يوماً بعد يوم</td></tr>',
         "{{STOCKS}}": stocks,
         "{{BASEEXP}}": sgn(base["expR"], 2), "{{BASEWIN}}": f'{base["win"]:.0f}%',
