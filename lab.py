@@ -143,6 +143,7 @@ def add_indicators(df):
     d["EMA65"] = c.ewm(span=65, adjust=False).mean()          # نحو 13 أسبوعاً (الشاشة الأولى لإلدر)
     d["HH10"] = h.rolling(10).max().shift(1)
     d["LL10"] = l.rolling(10).min().shift(1)
+    d["LL20"] = l.rolling(20).min().shift(1)
     d["HH35"] = h.rolling(35).max().shift(1)
     d["HH50"] = h.rolling(50).max().shift(1)
     d["HH55"] = h.rolling(55).max().shift(1)
@@ -381,6 +382,82 @@ def backtest(d, sig, code):
             busy_until = res["exit_i"]
         elif res["status"] == "noentry":
             busy_until = i
+    return trades
+
+
+# ============================================================
+# 4ب) اختبار العمالقة بطريقة خروجهم هم (وقف متحرك بلا مدة قصيرة)
+#     الدخول كما هو (اختراق قمة يوم الإشارة)، والوقف والخروج حسب منهج صاحب المؤشر
+# ============================================================
+# stop0(row, entry) وقف البداية · trail: عمود وقف متحرك يرتفع ولا ينزل · exit: خروج عند الإغلاق
+# tgt(row, entry): هدف اختياري · hold: أقصى مدة بأيام التداول
+OWN = {
+    "turtle":    {"txt": "وقف 2×ATR، ثم خروج بكسر قاع 20 يوماً (السلاحف)، بلا هدف",
+                  "stop0": lambda r, e: e - 2 * r.ATR, "trail": "LL20", "hold": 250},
+    "darvas":    {"txt": "الوقف تحت قاع الصندوق، ويرتفع مع كل صندوق جديد (قاع 10 أيام)، بلا هدف",
+                  "stop0": lambda r, e: r.LL10, "trail": "LL10", "hold": 250},
+    "oneil":     {"txt": "وقف 8% تحت الدخول، وجني الربح عند +20%، أو البيع بإغلاق تحت متوسط 50",
+                  "stop0": lambda r, e: e * 0.92, "tgt": lambda r, e: e * 1.20,
+                  "exit": lambda d: d.Close < d.SMA50, "hold": 250},
+    "minervini": {"txt": "وقف 7% أو تحت قاع القاعدة أيهما أقرب، ثم البيع بإغلاق تحت متوسط 50",
+                  "stop0": lambda r, e: max(e * 0.93, r.LL10), "exit": lambda d: d.Close < d.SMA50, "hold": 250},
+    "weinstein": {"txt": "وقف تحت قاع القاعدة (حده الأقصى 15%)، ثم البيع بإغلاق تحت متوسط 30 أسبوعاً",
+                  "stop0": lambda r, e: max(r.LL20, e * 0.85), "exit": lambda d: d.Close < d.SMA150, "hold": 500},
+    "livermore": {"txt": "وقف تحت منطقة التجمع (حده الأقصى 10%)، ثم البيع بإغلاق تحت متوسط 50",
+                  "stop0": lambda r, e: max(r.LL20, e * 0.90), "exit": lambda d: d.Close < d.SMA50, "hold": 250},
+    "holygrail": {"txt": "وقف تحت قاع يوم الإشارة، والهدف القمة السابقة (قمة 20 يوماً)، ومدة 15 يوماً",
+                  "stop0": lambda r, e: r.Low, "tgt": lambda r, e: max(r.HH20, e + r.ATR), "hold": 15},
+    "elder":     {"txt": "وقف «المنطقة الآمنة» تحت قاع يوم الإشارة، وهدف 3×ATR، ومدة 20 يوماً",
+                  "stop0": lambda r, e: r.Low - 0.5 * r.ATR, "tgt": lambda r, e: e + 3 * r.ATR, "hold": 20},
+    "kullamagi": {"txt": "وقف تحت قاع يوم الإشارة، ثم ركوب الموجة حتى إغلاق تحت متوسط 10",
+                  "stop0": lambda r, e: r.Low, "exit": lambda d: d.Close < d.SMA10, "hold": 120},
+}
+
+
+def simulate_own(d, i, spec, ex):
+    n = len(d)
+    if i + 1 >= n:
+        return {"status": "pending"}
+    o, h, l, c = d["Open"].values, d["High"].values, d["Low"].values, d["Close"].values
+    row = d.iloc[i]
+    trig = row["High"] * (1 + C.TRIGGER_BUFFER)
+    j = i + 1
+    if h[j] < trig:
+        return {"status": "noentry", "exit_i": j}
+    entry = max(o[j], trig)
+    stop = float(spec["stop0"](row, entry))
+    risk = entry - stop
+    if not risk > 0:
+        return {"status": "noentry", "exit_i": j}
+    tgt = float(spec["tgt"](row, entry)) if spec.get("tgt") else None
+    tr = d[spec["trail"]].values if spec.get("trail") else None
+    last = min(i + spec["hold"], n - 1)
+    for k in range(j, last + 1):
+        if tr is not None and k > j and tr[k] == tr[k]:
+            stop = max(stop, tr[k])
+        if l[k] <= stop:
+            return _close(entry, min(o[k], stop) if k > j else stop, risk, "stop", j, k)
+        if tgt is not None and h[k] >= tgt:
+            return _close(entry, max(o[k], tgt) if k > j else tgt, risk, "target", j, k)
+        if ex is not None and ex[k]:
+            return _close(entry, c[k], risk, "time", j, k)
+    if i + spec["hold"] <= n - 1:
+        return _close(entry, c[last], risk, "time", j, last)
+    return {"status": "open"}
+
+
+def backtest_own(d, sig, code, spec):
+    trades, busy = [], -1
+    ex = spec["exit"](d).fillna(False).values if spec.get("exit") else None
+    for i in np.flatnonzero(sig.values):
+        if i <= busy or i < 120 or np.isnan(d["ATR"].iat[i]):
+            continue
+        r = simulate_own(d, i, spec, ex)
+        if r["status"] in ("stop", "target", "time"):
+            r.update(code=code, date=d.index[i], i=i)
+            trades.append(r); busy = r["exit_i"]
+        elif r["status"] == "noentry":
+            busy = i
     return trades
 
 
@@ -654,6 +731,21 @@ def build_report(ctx):
                  f'<td class="amt">—</td></tr>')
 
     # --- مختبر المؤشرات
+    def own_html(key):
+        o = S.get("own", {}).get(key)
+        if not o:
+            return ""
+        vc, vt = o["v"]; a, b = o["is"], o["oos"]
+        return (f'<div class="own"><div class="ownh"><b>بطريقة خروج صاحبه</b><span class="badge {vc}"><i></i>{vt}</span></div>'
+                f'<p>{OWN[key]["txt"]}.</p>'
+                f'<table class="st"><thead><tr><th></th><td>فترة البناء</td><td>فترة الاختبار</td></tr></thead>'
+                f'<tr><th>عدد الصفقات</th><td>{a["n"]}</td><td>{b["n"]}</td></tr>'
+                f'<tr><th>نسبة الإصابة</th><td>{a["win"]:.1f}%</td><td>{b["win"]:.1f}%</td></tr>'
+                f'<tr><th>متوسط بوحدة R</th><td>{sgn(a["expR"],2)}</td><td>{sgn(b["expR"],2)}</td></tr>'
+                f'<tr><th>معامل الربح</th><td>{fmt(a["pf"])}</td><td>{fmt(b["pf"])}</td></tr>'
+                f'<tr><th>الدلالة الإحصائية t</th><td>{sgn(a["t"],1)}</td><td>{sgn(b["t"],1)}</td></tr>'
+                f'</table><em>متوسط مدة الصفقة: {o["hold"]:.0f} يوم تداول</em></div>')
+
     lab = ""
     base = S["base"]
     for key, s in STRATEGIES.items():
@@ -678,6 +770,7 @@ def build_report(ctx):
    {row("أقصى تراجع", lambda x: f'{x["dd"]:.1f}R')}
   </table>
   <p class="edge">الأفضلية على الدخول العشوائي في فترة الاختبار: <b class="{'pos' if edge>0 else 'neg'}">{sgn(edge,2,"R")}</b> لكل صفقة</p>
+  {own_html(key)}
 </article>'''
 
     # --- السجل الحي
@@ -863,6 +956,17 @@ def main():
         curves[key] = list(zip([t["date"] for t in tr], cum))
         print(f"  ▸ {s['name']}: اختبار {OOS[key]['n']} صفقة، إصابة {OOS[key]['win']:.0f}%، "
               f"متوسط {OOS[key]['expR']:+.2f}R → {verdicts[key][1]}")
+    OWNR = {}
+    for key, spec in OWN.items():
+        st_ = STRATEGIES[key]; tr = []
+        for code, d in frames.items():
+            tr += backtest_own(d, gate(st_["fn"](d).fillna(False), d, mkt), code, spec)
+        tr.sort(key=lambda t: t["date"])
+        a_, b_ = stats([t for t in tr if t["date"] < split]), stats([t for t in tr if t["date"] >= split])
+        hd = float(np.mean([t["exit_i"] - t["entry_i"] for t in tr])) if tr else 0
+        OWNR[key] = {"is": a_, "oos": b_, "v": verdict(a_, b_), "hold": hd}
+        print(f"  ▸ {st_['name']} (بخروج صاحبه): اختبار {b_['n']} صفقة، إصابة {b_['win']:.0f}%، "
+              f"متوسط {b_['expR']:+.2f}R، معامل ربح {b_['pf']:.2f}، مدة {hd:.0f} يوماً → {OWNR[key]['v'][1]}")
     bl = []
     for code, d in frames.items():
         bl += [t for t in baseline(d, code, gate(pd.Series(True, index=d.index), d, mkt)) if t["date"] >= split]
@@ -948,7 +1052,7 @@ def main():
 
     html = build_report({
         "hourly": hctx, "intra": ictx, "signals": display, "scan": scan_ok, "scan_hidden": scan_hidden, "nscan": len([c for c in frames if c in uni_codes]),
-        "nall": len(frames), "universe": universe, "uni_codes": uni_codes, "mkt": mkt_info, "verdicts": verdicts, "is": IS, "oos": OOS, "curves": curves,
+        "nall": len(frames), "universe": universe, "uni_codes": uni_codes, "mkt": mkt_info, "verdicts": verdicts, "own": OWNR, "is": IS, "oos": OOS, "curves": curves,
         "split": split, "base": base, "journal": j, "frames": {c: frames[c] for c in mine if c in frames}, "names": names,
         "asof": str(asof.date()), "gen": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
     })
