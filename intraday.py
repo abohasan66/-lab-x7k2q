@@ -271,20 +271,26 @@ def run(frames5, names, stats_fn, verdict_fn):
     days = sorted(set().union(*[set(d["DAY"].unique()) for d in frames.values()]))
     split = days[int(len(days) * C.TRAIN_SPLIT)]
     live0 = pd.Timestamp(LIVE_START)
+    # سوق اليوم: متوسط تغيّر الأسهم عن إغلاق أمس عند كل شمعة (وزن متساوٍ)
+    mk = pd.concat([(d.Close / d.PDC - 1).rename(c) for c, d in frames.items()], axis=1).clip(-0.1, 0.1).mean(axis=1)
     res, allt = {}, []
     for key, s in ISTRAT.items():
-        tr = []
+        tr, trm = [], []
         for c, d in frames.items():
-            tr += backtest_i(d, s["fn"](d).fillna(False), c, key, s["delay"])
+            sg = s["fn"](d).fillna(False)
+            tr += backtest_i(d, sg, c, key, s["delay"])
+            mm = (mk.reindex(d.index).fillna(0) > 0)
+            trm += backtest_i(d, sg & mm, c, key, s["delay"])
         tr.sort(key=lambda t: (t["date"], t["time"]))
         IS = stats_fn([t for t in tr if t["date"] < split])
         OOS = stats_fn([t for t in tr if t["date"] >= split])
         LIVE = stats_fn([t for t in tr if t["date"] >= live0])
-        res[key] = {"is": IS, "oos": OOS, "live": LIVE, "verdict": verdict_fn(IS, OOS),
+        OOSM = stats_fn([x for x in trm if x["date"] >= split])
+        res[key] = {"is": IS, "oos": OOS, "live": LIVE, "oos_mk": OOSM, "verdict": verdict_fn(IS, OOS),
                     "curve": list(zip([t["date"] for t in tr], np.cumsum([t["R"] for t in tr]))), "n": len(tr)}
         allt += tr
         print(f"  ▸ لحظي — {s['name']}: اختبار {OOS['n']} صفقة، إصابة {OOS['win']:.0f}%، "
-              f"متوسط {OOS['expR']:+.2f}R → {res[key]['verdict'][1]}")
+              f"متوسط {OOS['expR']:+.2f}R (بشرط سوق اليوم صاعد: {OOSM['n']} صفقة، {OOSM['expR']:+.2f}R) → {res[key]['verdict'][1]}")
     bl = []
     for c, d in frames.items():
         bl += [t for t in baseline_i(d, c) if t["date"] >= split]
@@ -321,7 +327,7 @@ def render(X, H):
   {svg(r["curve"], X["split"]) if r["curve"] else ""}
   <table class="tb"><thead><tr><th></th><th>صفقات</th><th>إصابة</th><th>متوسط R</th></tr></thead><tbody>
     <tr><td>بناء</td>{col(r["is"])}</tr><tr class="oos"><td>اختبار</td>{col(r["oos"])}</tr>
-    <tr><td>حي (وهمي)</td>{col(r["live"])}</tr>{(f'<tr><td>اختبار بتكلفة {X["low"]}%</td>{col(r["oos_low"])}</tr>') if r.get("oos_low") else ""}</tbody></table>
+    <tr><td>حي (وهمي)</td>{col(r["live"])}</tr>{(f'<tr><td>اختبار بتكلفة {X["low"]}%</td>{col(r["oos_low"])}</tr>') if r.get("oos_low") else ""}{(f'<tr><td>اختبار بشرط سوق اليوم صاعد</td>{col(r["oos_mk"])}</tr>') if r.get("oos_mk") else ""}</tbody></table>
 </article>'''
     b = X["base"]
     cards += f'<p class="lead">المعيار العشوائي (دخول بلا مؤشر بالخطة نفسها) في فترة الاختبار: متوسط {sgn(b["expR"], 2, "R")} على {b["n"]} صفقة. المؤشر لا يُعتدّ به إلا إن تفوّق عليه بوضوح.</p>'

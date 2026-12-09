@@ -209,10 +209,26 @@ def _council(d):
     return n >= C.COUNCIL_MIN
 
 
+MKT_IDX = None   # مستوى مؤشر السوق (يُضبط في main) لمؤشر القوة النسبية
+
+
+def _rs(d):
+    if MKT_IDX is None:
+        return pd.Series(False, index=d.index)
+    m = MKT_IDX.reindex(d.index, method="ffill")
+    rel20 = (d.Close / d.Close.shift(20) - 1) - (m / m.shift(20) - 1)
+    rel60 = (d.Close / d.Close.shift(60) - 1) - (m / m.shift(60) - 1)
+    return (rel20 > 0.05) & (rel60 > 0.08) & (d.Close > d.SMA50) & (d.Close > d.HH20) & (d.VOLR > 1.2)
+
+
 STRATEGIES = {**CORE, "council": {
     "name": "مجلس المؤشرات",
     "rule": f"يتفق {C.COUNCIL_MIN} مؤشرات أو أكثر من المؤشرات الإحدى عشر على السهم نفسه في اليوم نفسه. نقيس هل الاتفاق يرفع الدقة فعلاً.",
     "fn": _council,
+}, "rs": {
+    "name": "القوة النسبية (يعاكس السوق)",
+    "rule": "أداء السهم خلال 20 يوماً يتفوق على مؤشر السوق بأكثر من 5 نقاط وخلال 60 يوماً بأكثر من 8 نقاط، والسهم فوق متوسط 50، ويخترق قمة 20 يوماً بحجم فوق 1.2 ضعف المعتاد. لا يوقفه فلتر السوق: هدفه الأسهم التي تصمد حين يهبط السوق.",
+    "fn": _rs, "nogate": True,
 }}
 
 
@@ -628,7 +644,7 @@ def build_report(ctx):
         mkt_html = f'<div class="mkt ok">✓ {mname} فوق متوسط 50 ({bd(m["date"])}) — السوق يسمح بإشارات الشراء</div>'
     else:
         mname = "تاسي" if m.get("src") == "tasi" else "مؤشر السوق (محسوب من الأسهم)"
-        mkt_html = f'<div class="mkt bad">✕ {mname} تحت متوسط 50 ({bd(m["date"])}) — الفلتر أوقف إشارات الشراء. عدم الدخول قرار أيضاً.</div>'
+        mkt_html = f'<div class="mkt bad">✕ {mname} تحت متوسط 50 ({bd(m["date"])}) — الفلتر أوقف إشارات الشراء عدا مؤشر «القوة النسبية» الذي يبحث عن الأسهم التي تعاكس السوق. عدم الدخول قرار أيضاً.</div>'
     best = max(STRATEGIES, key=lambda k: S["oos"][k]["expR"])
     nm, ns = len(S["signals"]), len(S["scan"])
     nok = sum(1 for v in S["verdicts"].values() if v[0] == "ok")
@@ -711,6 +727,16 @@ def main():
             mkt_info = {"ok": bool(mkt.iloc[-1]), "date": str(mkt.index[-1].date()), "src": "breadth"}
             print(f"  ✓ تعذّر تحميل تاسي؛ استُخدم مؤشر السوق المحسوب من الأسهم: {'يسمح' if mkt_info['ok'] else 'يوقف'} الشراء")
 
+    global MKT_IDX
+    try:
+        if C.MARKET_FILTER and mdf is not None:
+            MKT_IDX = mdf["Close"]
+        else:
+            _cl = pd.DataFrame({c: d["Close"] for c, d in frames.items()})
+            MKT_IDX = (1 + _cl.pct_change().clip(-0.2, 0.2).mean(axis=1).fillna(0)).cumprod()
+    except Exception as e:
+        print("  ! تعذّر بناء مؤشر السوق للقوة النسبية:", e)
+
     # تاريخ الفصل بين فترة البناء وفترة الاختبار (موحّد لكل الأسهم)
     all_dates = sorted(set().union(*[set(d.index) for d in frames.values()]))
     split = all_dates[int(len(all_dates) * C.TRAIN_SPLIT)]
@@ -719,7 +745,8 @@ def main():
     for key, s in STRATEGIES.items():
         tr = []
         for code, d in frames.items():
-            tr += backtest(d, gate(s["fn"](d).fillna(False), d, mkt), code)
+            _sg = s["fn"](d).fillna(False)
+            tr += backtest(d, _sg if s.get("nogate") else gate(_sg, d, mkt), code)
         tr.sort(key=lambda t: t["date"])
         IS[key] = stats([t for t in tr if t["date"] < split])
         OOS[key] = stats([t for t in tr if t["date"] >= split])
@@ -739,9 +766,11 @@ def main():
     signals = []
     blocked = bool(mkt_info) and not mkt_info["ok"]
     for code, d in frames.items():
-        if d.index[-1] != asof or blocked:
+        if d.index[-1] != asof:
             continue
         for key, s_ in STRATEGIES.items():
+            if blocked and not s_.get("nogate"):
+                continue
             if bool(s_["fn"](d).fillna(False).iat[-1]):
                 trig, stop, tgt = plan_levels(d.iloc[-1])
                 agree = [b["name"] for b in CORE.values() if bool(b["fn"](d).fillna(False).iat[-1])] if key == "council" else None
