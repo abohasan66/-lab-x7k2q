@@ -336,7 +336,7 @@ def render(X, H):
     log = (f'<h2 class="sub">سجل الصفقات الوهمية (آخر {len(X["recent"])})</h2><div class="scroll"><table class="tb log"><thead><tr>'
            f'<th>الوقت</th><th>السهم</th><th>المؤشر</th><th>السعر</th><th>النتيجة</th><th>الخروج</th><th></th></tr></thead>'
            f'<tbody>{rows}</tbody></table></div>')
-    return head + '<div class="grid">' + cards + '</div>' + log
+    return head + '<div class="grid">' + cards + '</div>'   # سجل الصفقات الطويل محذوف من العرض بطلب المستخدم؛ البيانات تبقى محسوبة
 
 
 # ------------------------------------------------------------ الصفحة الحيّة (آخر شموع الجلسة)
