@@ -56,6 +56,26 @@ def load_real(code, ticker=None, index=False):
         return None, "fail"
 
 
+def patch_daily(df, f5):
+    """إذا تأخر ياهو في شمعة يوم مكتمل، نبنيها من شموع الـ 5 دقائق لنفس اليوم."""
+    if f5 is None or f5.empty or df is None:
+        return df, 0
+    now = dt.datetime.utcnow() + dt.timedelta(hours=3)          # توقيت الرياض
+    last = df.index[-1].normalize()
+    x = f5[f5.index.normalize() > last]
+    if x.empty:
+        return df, 0
+    rows = []
+    for day, g in x.groupby(x.index.normalize()):
+        if day.date() == now.date() and now.hour * 60 + now.minute < 15 * 60 + 20:
+            continue                                                # اليوم لم يكتمل بعد
+        rows.append(pd.Series({"Open": g.Open.iloc[0], "High": g.High.max(), "Low": g.Low.min(),
+                               "Close": g.Close.iloc[-1], "Volume": g.Volume.sum()}, name=day))
+    if not rows:
+        return df, 0
+    return pd.concat([df, pd.DataFrame(rows)]).sort_index(), len(rows)
+
+
 def load_demo(code, seed):
     """بيانات تجريبية مولّدة — لمعاينة التصميم فقط، لا تمثل أي سهم حقيقي."""
     rng = np.random.default_rng(seed)
@@ -995,18 +1015,28 @@ def main():
     for c, n, _ in universe:
         names.setdefault(c, n)
     todo = list(C.WATCHLIST) + [(c, n) for c, n, _ in universe if c not in mine]
-    frames = {}
+    # شموع الـ 5 دقائق أولاً: تُستخدم لسد الشمعة اليومية إن تأخر ياهو، ثم لطبقة اللحظي
+    fresh5 = {}
+    if not DEMO:
+        try:
+            fresh5 = I.fetch_5m([c for c, _ in todo])
+            print(f"  ✓ لحظي: جُلبت شموع {len(fresh5)} سهماً")
+        except Exception as e:
+            print("  ! تعذّر جلب شموع 5 دقائق:", e)
+    frames, patched = {}, 0
     for k, (code, name) in enumerate(todo):
         df, src = load_demo(code, k + 1) if DEMO else load_real(code)
         if df is None:
             continue
+        df, np_ = patch_daily(df, fresh5.get(code))
+        patched += bool(np_)
         try:
             frames[code] = add_indicators(df)
         except Exception as e:
             print(f"  ✗ {code}: تعذّر حساب المؤشرات ({e})"); continue
         if k < len(mine) or src != "live":
             print(f"  ✓ {code} {name}: {len(df)} يوم ({src})")
-    print(f"  ✓ تم تحميل {len(frames)} من {len(todo)} سهماً")
+    print(f"  ✓ تم تحميل {len(frames)} من {len(todo)} سهماً" + (f" — بُنيت شمعة اليوم من شموع 5 دقائق لـ {patched} سهماً (تأخر ياهو)" if patched else ""))
     if not frames:
         print("لا توجد بيانات. تحقق من الاتصال بالإنترنت."); return
 
@@ -1121,9 +1151,9 @@ def main():
         if DEMO:
             f5 = I.demo_frames(codes_all[:40])
         else:
-            fresh = I.fetch_5m(codes_all)
+            fresh = {c: v for c, v in fresh5.items() if c in frames} or I.fetch_5m(codes_all)
             n_sh = I.store(fresh)
-            print(f"  ✓ لحظي: جُلبت شموع {len(fresh)} سهماً، حُدِّث {n_sh} ملف يومي")
+            print(f"  ✓ لحظي: حُدِّث {n_sh} ملف يومي")
             f5 = I.load_store()
         ictx = I.run(f5, names, stats, verdict)
         if ictx and not DEMO:
