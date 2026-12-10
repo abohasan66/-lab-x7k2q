@@ -113,10 +113,13 @@ def sahmk_movers(limit=7):
     out = {}
     for k in ("gainers", "losers", "volume", "value"):
         try:
-            req = urllib.request.Request(f"https://api.sahmk.sa/api/v1/market/{k}/?limit={limit}&index=TASI",
+            req = urllib.request.Request(f"https://api.sahmk.sa/api/v1/market/{k}/?limit=20&index=TASI",
                                          headers={"X-API-Key": key, "User-Agent": "stock-lab"})
             js = json.loads(urllib.request.urlopen(req, timeout=20).read().decode("utf-8"))
             lst = js.get(k) or next((v for v in js.values() if isinstance(v, list)), [])
+            # الشركات فقط: تُحذف صناديق الريت والصناديق المتداولة
+            lst = [r for r in lst if not any(w in str(r.get("name", "")) for w in ("صندوق", "ريت"))
+                   and "reit" not in str(r.get("name_en", "")).lower() and "fund" not in str(r.get("name_en", "")).lower()]
             out[k] = lst[:limit]
             if lst and k in ("volume", "value"):
                 print(f"  ✓ سهمك {k}: الحقول {list(lst[0])[:12]}")
