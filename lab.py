@@ -76,6 +76,31 @@ def patch_daily(df, f5):
     return pd.concat([df, pd.DataFrame(rows)]).sort_index(), len(rows)
 
 
+
+def sahmk_tasi():
+    """قيمة تاسي من «سهمك» (الباقة المجانية: متأخرة 15 دقيقة) وتُحفظ يومياً في data/tasi_sahmk.csv."""
+    key = os.environ.get("SAHMK_API_KEY")
+    if not key or DEMO:
+        return None
+    import json, urllib.request
+    try:
+        req = urllib.request.Request("https://api.sahmk.sa/api/v1/market/summary/?index=TASI",
+                                     headers={"X-API-Key": key, "User-Agent": "stock-lab"})
+        js = json.loads(urllib.request.urlopen(req, timeout=20).read().decode("utf-8"))
+    except Exception as e:
+        print("  ! سهمك: تعذّر جلب تاسي:", str(e)[:80]); return None
+    val = js.get("index_value"); chg = js.get("index_change_percent")
+    if val is None:
+        print("  ! سهمك: رد غير متوقع، المفاتيح:", list(js)[:15]); return None
+    day = str(js.get("updated_at") or "")[:10] or (dt.datetime.utcnow() + dt.timedelta(hours=3)).strftime("%Y-%m-%d")
+    path = os.path.join(DATA_DIR, "tasi_sahmk.csv")
+    h = pd.read_csv(path, index_col=0) if os.path.exists(path) else pd.DataFrame(columns=["Close", "chg"])
+    h.loc[day] = [float(val), float(chg) if chg is not None else np.nan]
+    h.sort_index().to_csv(path)
+    print(f"  ✓ سهمك: تاسي {float(val):,.2f} ({chg}%) — أرشيفنا {len(h)} يوماً")
+    return {"value": float(val), "chg": chg, "date": day, "n": len(h), "hist": h["Close"].astype(float)}
+
+
 def load_demo(code, seed):
     """بيانات تجريبية مولّدة — لمعاينة التصميم فقط، لا تمثل أي سهم حقيقي."""
     rng = np.random.default_rng(seed)
@@ -965,6 +990,11 @@ def build_report(ctx):
     else:
         mname = "تاسي" if m.get("src") == "tasi" else "مؤشر السوق (محسوب من الأسهم)"
         mkt_html = f'<div class="mkt bad">✕ {mname} تحت متوسط 50 ({bd(m["date"])}) — الفلتر أوقف إشارات الشراء عدا مؤشر «القوة النسبية» الذي يبحث عن الأسهم التي تعاكس السوق. عدم الدخول قرار أيضاً.</div>'
+    if m is not None and m.get("sk"):
+        k_ = m["sk"]; ch_ = k_["chg"]
+        cs = "" if ch_ is None else f' <b class="{"pos" if float(ch_) >= 0 else "neg"}">{sgn(float(ch_), 2, "%")}</b>'
+        mkt_html += (f'<div class="mkt">تاسي: <b>{fmt(k_["value"])}</b>{cs} · {bd(k_["date"])} · من «سهمك» (متأخر 15 دقيقة). '
+                     f'يُبنى أرشيفه يومياً ({k_["n"]} من 50 يوماً) ثم يصبح هو فلتر السوق.</div>')
     best = max(STRATEGIES, key=lambda k: S["oos"][k]["expR"])
     nm, ns = len(S["signals"]), len(S["scan"])
     nok = sum(1 for v in S["verdicts"].values() if v[0] == "ok")
@@ -1042,6 +1072,7 @@ def main():
 
     # فلتر السوق (تاسي)
     mkt, mkt_info = None, None
+    sk = sahmk_tasi()
     if C.MARKET_FILTER:
         mdf, msrc = load_demo("TASI", 99) if DEMO else load_real("TASI", ticker=C.TASI_TICKER, index=True)
         if mdf is not None:
@@ -1056,6 +1087,9 @@ def main():
             mkt = idx_ > idx_.rolling(50).mean()
             mkt_info = {"ok": bool(mkt.iloc[-1]), "date": str(mkt.index[-1].date()), "src": "breadth"}
             print(f"  ✓ تعذّر تحميل تاسي؛ استُخدم مؤشر السوق المحسوب من الأسهم: {'يسمح' if mkt_info['ok'] else 'يوقف'} الشراء")
+
+    if mkt_info is not None and sk:
+        mkt_info["sk"] = sk
 
     global MKT_IDX
     try:

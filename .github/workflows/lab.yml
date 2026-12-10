@@ -23,6 +23,8 @@ jobs:
           python-version: "3.12"
       - run: pip install yfinance pandas numpy
       - run: python lab.py
+        env:
+          SAHMK_API_KEY: ${{ secrets.SAHMK_API_KEY }}
       - name: Prepare site
         run: |
           mkdir -p site
