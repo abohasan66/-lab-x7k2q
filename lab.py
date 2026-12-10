@@ -165,15 +165,15 @@ def movers_html(mv, sk, mkt, uni_codes, mine, asof=None, src=None):
         raw = sk.get("raw") or {}
         extra = ""
         br = sk.get("br")
+        if raw.get("advancing") is not None:                      # أرقام السوق كله من «سهمك»
+            br = {"up": int(raw["advancing"]), "down": int(raw.get("declining") or 0), "flat": int(raw.get("unchanged") or 0)}
         if br:
             extra += f'<span class="ex"><small>الصاعدة</small><b class="pos">{br["up"]}</b></span><span class="ex"><small>الهابطة</small><b class="neg">{br["down"]}</b></span><span class="ex"><small>بلا تغيّر</small><b>{br["flat"]}</b></span>'
-        for k, lbl in (("index_high", "أعلى اليوم"), ("index_low", "أدنى اليوم")):
-            v = num(raw.get(k))
-            if v:
-                extra += f'<span class="ex"><small>{lbl}</small><b>{fmt(v)}</b></span>'
-        tv = num(raw.get("total_value") or raw.get("turnover") or raw.get("value"))
+        tv = num(raw.get("value")); vol = num(raw.get("total_volume"))
         if tv:
-            extra += f'<span class="ex"><small>قيمة التداول</small><b>{tv/1e9:,.1f} مليار</b></span>'
+            extra += f'<span class="ex"><small>قيمة التداول</small><b>{tv/1e9:,.2f} مليار ﷼</b></span>'
+        if vol:
+            extra += f'<span class="ex"><small>حجم التداول</small><b>{vol/1e6:,.0f} مليون سهم</b></span>'
         chg_html = ""
         if pts is not None or ch is not None:
             chg_html = (f'<span class="c {cls}"><b class="pt">{"" if pts is None else f"{pts:+,.2f}"}</b>'
