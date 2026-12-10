@@ -293,6 +293,17 @@ table.mvt{width:100%;border-collapse:collapse;display:none}table.mvt.on{display:
 .liveframe{width:100%;height:75vh;min-height:520px;border:1px solid rgba(120,150,200,.25);border-radius:18px;background:#fff;display:block}
 .rules-fold{margin-top:14px}.rules-fold>summary{cursor:pointer;list-style:none;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.85);border:1px solid rgba(120,150,200,.2);font-weight:600;color:#257de0}
 .rules-fold>summary::-webkit-details-marker{display:none}
+body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+.bnav{position:fixed;bottom:0;left:0;right:0;z-index:20;background:rgba(255,255,255,.94);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid rgba(120,150,200,.25);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+.bn-in{display:flex;max-width:760px;margin:0 auto;gap:2px}
+.bnav button{flex:1;background:none;border:0;font:inherit;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;color:#7b8794;font-size:12.5px;font-weight:600;border-radius:12px}
+.bnav button i{font-style:normal;font-size:21px;line-height:1}
+.bnav button.on{color:#0d3d80;background:rgba(224,238,255,.85)}
+.sheet{position:fixed;inset:0;z-index:15;display:none}.sheet.open{display:block}
+.sh-bg{position:absolute;inset:0;background:rgba(0,0,0,.35)}
+.sh-box{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;padding:18px 14px calc(96px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sh-item{border:0;background:#f3f5f8;border-radius:14px;padding:16px 10px;font:inherit;font-size:16.5px;font-weight:600;color:#1d2733}
+.sh-item.on{background:#e3efff;color:#0d3d80}
 </style>
 </head>
 <body>
@@ -310,23 +321,17 @@ table.mvt{width:100%;border-collapse:collapse;display:none}table.mvt.on{display:
   </div>
 </div></div>
 
-<nav><div class="wrap">
-  <button class="on" data-t="sig">إشارات الغد</button>
-  <button data-t="itr">اللحظي</button>
-  <button data-t="stk">أسهمي</button>
-  <button data-t="live">السجل الحي</button>
-  <button data-t="dis">الانضباط</button>
-  <button data-t="lab">مختبر المؤشرات</button>
-  <button data-t="crs">📚 الدورات</button>
-  <button data-t="pur">التطهير</button>
-  <button data-t="gls">📘 الشروحات</button>
-</div></nav>
+
 
 <main class="wrap">
-<section id="sig" class="on">
+<section id="mkt" class="on">
+  <h2>السوق</h2>
+  {{MOVERS}}
+</section>
+
+<section id="sig">
   <h2>إشارات جلسة الغد</h2>
   <p class="lead">مرتبة بقوة المؤشر. ضع أمر الشراء عند سعر الدخول؛ إن لم يُخترق خلال الجلسة تُلغى الإشارة. تحقق من السعر اللحظي في تطبيق الوسيط قبل التنفيذ.</p>
-  {{MOVERS}}
   {{TODAY}}
   {{MKT}}
   <input type="search" id="sq" class="srch" placeholder="ابحث في الإشارات باسم السهم أو الرمز">
@@ -554,19 +559,41 @@ table.mvt{width:100%;border-collapse:collapse;display:none}table.mvt.on{display:
   </div>
 </section>
 </main>
+<div class="sheet" id="sheet"><div class="sh-bg"></div><div class="sh-box">
+  <button class="sh-item" data-t="live">📒 السجل الحي</button>
+  <button class="sh-item" data-t="dis">🛡 الانضباط</button>
+  <button class="sh-item" data-t="lab">🧪 مختبر المؤشرات</button>
+  <button class="sh-item" data-t="crs">📚 الدورات</button>
+  <button class="sh-item" data-t="pur">🧼 التطهير</button>
+  <button class="sh-item" data-t="gls">📘 الشروحات</button>
+</div></div>
+<div class="bnav"><div class="bn-in">
+  <button class="on" data-t="mkt"><i>📊</i>السوق</button>
+  <button data-t="sig"><i>🔔</i>الإشارات</button>
+  <button data-t="itr"><i>⚡</i>اللحظي</button>
+  <button data-t="stk"><i>⭐</i>أسهمي</button>
+  <button id="bmore"><i>☰</i>المزيد</button>
+</div></div>
+
 
 <div class="foot wrap">أداة بحث وتحليل شخصية، وليست توصية استثمارية. القرار ومسؤوليته على صاحبه.<br>البيانات اليومية متأخرة، والتنفيذ يكون بعد التحقق من السعر اللحظي.</div>
 
 <script>
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
-  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));
-  scrollTo({top:document.querySelector('nav').offsetTop,behavior:'smooth'});
-});
+const MORE=['live','dis','lab','crs','pur','gls'];
+function go(t){
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));
+  document.querySelectorAll('.bnav button[data-t],.sh-item').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  document.getElementById('bmore').classList.toggle('on',MORE.includes(t));
+  document.getElementById('sheet').classList.remove('open');
+  const m=document.querySelector('main');scrollTo({top:m?m.offsetTop-8:0,behavior:'smooth'});
+}
+document.querySelectorAll('button[data-t]').forEach(b=>b.onclick=()=>go(b.dataset.t));
+document.getElementById('bmore').onclick=()=>document.getElementById('sheet').classList.toggle('open');
+document.querySelector('.sh-bg').onclick=()=>document.getElementById('sheet').classList.remove('open');
 (function(){const q=document.getElementById('gq');if(!q)return;q.oninput=()=>{const v=q.value.trim();
 document.querySelectorAll('.gls details').forEach(d=>{const m=!v||d.textContent.includes(v);d.style.display=m?'':'none';d.open=!!v&&m;});};})();
 (function(){
-  function openG(id){const b=document.querySelector('nav button[data-t="gls"]');if(b)b.click();
+  function openG(id){go('gls');
     const d=document.getElementById(id);if(d){d.open=true;setTimeout(()=>d.scrollIntoView({behavior:'smooth',block:'start'}),60);}}
   document.querySelectorAll('.badge').forEach(x=>{x.title='اضغط لمعرفة معنى الحكم';x.addEventListener('click',e=>{e.stopPropagation();openG('g-verdict');});});
   const map={'بوحدة R':'g-r','معامل الربح':'g-pf','الدلالة الإحصائية':'g-t','أقصى تراجع':'g-dd','نسبة الإصابة':'g-win','فترة الاختبار':'g-split'};

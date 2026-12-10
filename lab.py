@@ -96,11 +96,18 @@ def sahmk_tasi():
     day = str(js.get("updated_at") or "")[:10] or now.strftime("%Y-%m-%d")
     path = os.path.join(DATA_DIR, "tasi_sahmk.csv")
     h = pd.read_csv(path, index_col=0) if os.path.exists(path) else pd.DataFrame(columns=["Close", "chg"])
-    if now.hour * 60 + now.minute >= 15 * 60 + 20 and now.weekday() not in (4, 5):   # يُحفظ فقط بعد إغلاق جلسة اليوم
-        h.loc[day] = [float(val), float(chg) if chg is not None else np.nan]
+    mins = now.hour * 60 + now.minute
+    trading = now.weekday() not in (4, 5)                      # الجمعة والسبت إجازة
+    if trading and mins >= 15 * 60 + 20:
+        label = f"إغلاق اليوم {now.strftime('%Y-%m-%d')}"
+        h.loc[now.strftime("%Y-%m-%d")] = [float(val), float(chg) if chg is not None else np.nan]   # يُحفظ بعد الإغلاق فقط
         h.sort_index().to_csv(path)
+    elif trading and mins >= 10 * 60 + 15:
+        label = "أثناء الجلسة · متأخر 15 دقيقة"
+    else:
+        label = "إغلاق آخر جلسة"
     print(f"  ✓ سهمك: تاسي {float(val):,.2f} ({chg}%) — أرشيفنا {len(h)} يوماً")
-    return {"value": float(val), "chg": chg, "date": day, "n": len(h), "hist": h["Close"].astype(float)}
+    return {"value": float(val), "chg": chg, "date": day, "label": label, "n": len(h), "hist": h["Close"].astype(float)}
 
 
 
@@ -143,7 +150,7 @@ def movers_html(mv, sk, mkt, uni_codes, mine):
         st = ""
         if mkt is not None:
             st = '<span class="st ok">فوق متوسط 50</span>' if mkt["ok"] else '<span class="st bad">تحت متوسط 50</span>'
-        h += (f'<div class="tasi"><div><small>تاسي · {bd(sk["date"])}</small><span class="v">{fmt(sk["value"])}</span>'
+        h += (f'<div class="tasi"><div><small>تاسي · {sk.get("label") or bd(sk["date"])}</small><span class="v">{fmt(sk["value"])}</span>'
               f'{"" if ch is None else f"<span class=\"c {cls}\">{ch:+.2f}%</span>"}</div>{st}</div>')
     if mv:
         tabs = [("gainers", "الأكثر ارتفاعاً", "التغيّر %"), ("losers", "الأكثر انخفاضاً", "التغيّر %"),
