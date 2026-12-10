@@ -198,7 +198,7 @@ def movers_html(mv, sk, mkt, uni_codes, mine, asof=None, src=None):
         if pts is not None or ch is not None:
             chg_html = (f'<span class="c {cls}"><b class="pt">{"" if pts is None else f"{pts:+,.2f}"}</b>'
                         f'{"" if ch is None else f" <i>({ch:+.2f}%)</i>"}</span>')
-        h += (f'<div class="tasi"><div><small>تاسي · {sk.get("label") or bd(sk["date"])}</small><span class="v">{fmt(sk["value"])}</span>'
+        h += (f'<div class="tasi"><div><small>تاسي · {sk.get("label") or bd(sk["date"])}</small><span class="v">{fmt(sk["value"]) if sk.get("value") else ""}</span>'
               f'{chg_html}</div>{st}</div>'
               + (f'<div class="tex">{extra}</div>' if extra else ""))
     if mv:
@@ -1275,6 +1275,12 @@ def main():
         sk = {"value": v, "chg": (v / pv - 1) * 100, "pts": v - pv, "date": str(mdf.index[-1].date()),
               "label": "إغلاق آخر جلسة · ياهو", "n": 0, "hist": mdf["Close"]}
         print("  ✓ تاسي من ياهو (بديل)")
+    if sk is None and mkt_info is not None and mkt_info.get("src") == "breadth":
+        _c = pd.DataFrame({c: d["Close"] for c, d in frames.items()})
+        _r = float(_c.pct_change().clip(-0.2, 0.2).mean(axis=1).iloc[-1]) * 100
+        sk = {"value": None, "chg": _r, "pts": None, "date": mkt_info["date"],
+              "label": "مؤشر السوق من أسهمنا (متوسط حركتها) · آخر جلسة", "n": 0, "hist": None}
+        print("  ✓ مؤشر السوق من أسهمنا (بديل)")
     if movers is None:
         _nm = {c: n for c, n in todo}
         movers = movers_from_frames(frames, _nm)
