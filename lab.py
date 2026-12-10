@@ -103,6 +103,77 @@ def sahmk_tasi():
     return {"value": float(val), "chg": chg, "date": day, "n": len(h), "hist": h["Close"].astype(float)}
 
 
+
+def sahmk_movers(limit=7):
+    """قوائم السوق من «سهمك» (مجانية): الأكثر ارتفاعاً وانخفاضاً وحجماً وقيمة."""
+    key = os.environ.get("SAHMK_API_KEY")
+    if not key or DEMO:
+        return None
+    import json, urllib.request
+    out = {}
+    for k in ("gainers", "losers", "volume", "value"):
+        try:
+            req = urllib.request.Request(f"https://api.sahmk.sa/api/v1/market/{k}/?limit={limit}&index=TASI",
+                                         headers={"X-API-Key": key, "User-Agent": "stock-lab"})
+            js = json.loads(urllib.request.urlopen(req, timeout=20).read().decode("utf-8"))
+            lst = js.get(k) or next((v for v in js.values() if isinstance(v, list)), [])
+            out[k] = lst[:limit]
+            if lst and k in ("volume", "value"):
+                print(f"  ✓ سهمك {k}: الحقول {list(lst[0])[:12]}")
+        except Exception as e:
+            print(f"  ! سهمك {k}:", str(e)[:80])
+    print(f"  ✓ سهمك: قوائم السوق {', '.join(f'{k}={len(v)}' for k, v in out.items())}")
+    return out or None
+
+
+def movers_html(mv, sk, mkt, uni_codes, mine):
+    if not sk and not mv:
+        return ""
+    def tag(c):
+        return '<i class="t me">قائمتي</i>' if c in mine else ('<i class="t mq">مقاصد</i>' if c in uni_codes else '')
+    def num(x):
+        try: return float(x)
+        except Exception: return None
+    h = ""
+    if sk:
+        ch = num(sk["chg"]); cls = "pos" if (ch or 0) >= 0 else "neg"
+        st = ""
+        if mkt is not None:
+            st = '<span class="st ok">فوق متوسط 50</span>' if mkt["ok"] else '<span class="st bad">تحت متوسط 50</span>'
+        h += (f'<div class="tasi"><div><small>تاسي · {bd(sk["date"])}</small><span class="v">{fmt(sk["value"])}</span>'
+              f'{"" if ch is None else f"<span class=\"c {cls}\">{ch:+.2f}%</span>"}</div>{st}</div>')
+    if mv:
+        tabs = [("gainers", "الأكثر ارتفاعاً", "التغيّر %"), ("losers", "الأكثر انخفاضاً", "التغيّر %"),
+                ("volume", "الحجم", "الحجم (مليون سهم)"), ("value", "القيمة", "القيمة (مليون ﷼)")]
+        chips, tables = "", ""
+        first = True
+        for k, lbl, hdr in tabs:
+            rows = mv.get(k) or []
+            if not rows:
+                continue
+            tr = ""
+            for i, r in enumerate(rows, 1):
+                c = str(r.get("symbol", "")); chg = num(r.get("change_percent"))
+                if k == "volume":
+                    last = num(r.get("volume")); last = "—" if last is None else f"{last/1e6:,.1f}"; lc = ""
+                elif k == "value":
+                    last = num(r.get("value") or r.get("traded_value") or r.get("turnover"))
+                    last = "—" if last is None else f"{last/1e6:,.0f}"; lc = ""
+                else:
+                    last = "—" if chg is None else f"{chg:+.2f}%"; lc = "pos" if (chg or 0) > 0 else ("neg" if (chg or 0) < 0 else "")
+                px = num(r.get("price"))
+                tr += (f'<tr><td><span class="rk r{i}">{i}</span></td><td class="nm"><b>{r.get("name", c)}</b><small>{c}{tag(c)}</small></td>'
+                       f'<td class="px">{"—" if px is None else fmt(px)}</td><td class="lst {lc}">{last}</td></tr>')
+            chips += f'<button class="{"on" if first else ""}" data-m="{k}">{lbl}</button>'
+            tables += (f'<table class="mvt{" on" if first else ""}" id="m-{k}"><thead><tr><th></th><th>الرمز</th><th>السعر</th><th>{hdr}</th></tr></thead>'
+                       f'<tbody>{tr}</tbody></table>')
+            first = False
+        if chips:
+            h += (f'<div class="mvb"><h3>أعلى الأسهم</h3><div class="chips">{chips}</div>{tables}'
+                  f'<p class="note">المصدر: «سهمك» · متأخر 15 دقيقة · حُدِّث مع آخر تشغيل للمختبر</p></div>')
+    return f'<div class="mk">{h}</div>'
+
+
 def load_demo(code, seed):
     """بيانات تجريبية مولّدة — لمعاينة التصميم فقط، لا تمثل أي سهم حقيقي."""
     rng = np.random.default_rng(seed)
@@ -992,11 +1063,6 @@ def build_report(ctx):
     else:
         mname = "تاسي" if m.get("src") == "tasi" else "مؤشر السوق (محسوب من الأسهم)"
         mkt_html = f'<div class="mkt bad">✕ {mname} تحت متوسط 50 ({bd(m["date"])}) — الفلتر أوقف إشارات الشراء عدا مؤشر «القوة النسبية» الذي يبحث عن الأسهم التي تعاكس السوق. عدم الدخول قرار أيضاً.</div>'
-    if m is not None and m.get("sk"):
-        k_ = m["sk"]; ch_ = k_["chg"]
-        cs = "" if ch_ is None else f' <b class="{"pos" if float(ch_) >= 0 else "neg"}">{sgn(float(ch_), 2, "%")}</b>'
-        mkt_html += (f'<div class="mkt">تاسي: <b>{fmt(k_["value"])}</b>{cs} · {bd(k_["date"])} · من «سهمك» (متأخر 15 دقيقة). '
-                     f'يُبنى أرشيفه يومياً ({k_["n"]} من 50 يوماً) ثم يصبح هو فلتر السوق.</div>')
     best = max(STRATEGIES, key=lambda k: S["oos"][k]["expR"])
     nm, ns = len(S["signals"]), len(S["scan"])
     nok = sum(1 for v in S["verdicts"].values() if v[0] == "ok")
@@ -1020,7 +1086,7 @@ def build_report(ctx):
         "{{TODAYW}}": str(tw), "{{TODAYL}}": str(tl), "{{TODAYD}}": bd(last_day or "—"),
         "{{PEND}}": str(len(pend)),
         "{{BEST}}": STRATEGIES[best]["name"],
-        "{{MKT}}": mkt_html, "{{TODAY}}": today_html, "{{INTRA}}": intra_html, "{{SCANCARDS}}": scan_cards, "{{SCANNOTE}}": scan_note, "{{PURROWS}}": prow, "{{NSTRAT}}": str(len(STRATEGIES)), "{{CARDS}}": cards, "{{LABCARDS}}": lab, "{{CRSCARDS}}": crs, "{{LIVEROWS}}": live_rows, "{{JROWS}}": jrows or
+        "{{MKT}}": mkt_html, "{{MOVERS}}": movers_html(S.get("movers"), (m or {}).get("sk"), m, uni_codes, set(S["frames"].keys())), "{{TODAY}}": today_html, "{{INTRA}}": intra_html, "{{SCANCARDS}}": scan_cards, "{{SCANNOTE}}": scan_note, "{{PURROWS}}": prow, "{{NSTRAT}}": str(len(STRATEGIES)), "{{CARDS}}": cards, "{{LABCARDS}}": lab, "{{CRSCARDS}}": crs, "{{LIVEROWS}}": live_rows, "{{JROWS}}": jrows or
             '<tr><td colspan="5" class="empty">يبدأ السجل من أول تشغيل، ويكبر يوماً بعد يوم</td></tr>',
         "{{STOCKS}}": stocks,
         "{{BASEEXP}}": sgn(base["expR"], 2), "{{BASEWIN}}": f'{base["win"]:.0f}%',
@@ -1075,6 +1141,7 @@ def main():
     # فلتر السوق (تاسي)
     mkt, mkt_info = None, None
     sk = sahmk_tasi()
+    movers = sahmk_movers()
     if C.MARKET_FILTER:
         mdf, msrc = load_demo("TASI", 99) if DEMO else load_real("TASI", ticker=C.TASI_TICKER, index=True)
         if mdf is not None:
@@ -1216,7 +1283,7 @@ def main():
     j.to_csv(journal_path(), index=False, encoding="utf-8-sig")
 
     html = build_report({
-        "hourly": hctx, "intra": ictx, "signals": display, "scan": scan_ok, "scan_hidden": scan_hidden, "nscan": len([c for c in frames if c in uni_codes]),
+        "movers": movers, "hourly": hctx, "intra": ictx, "signals": display, "scan": scan_ok, "scan_hidden": scan_hidden, "nscan": len([c for c in frames if c in uni_codes]),
         "nall": len(frames), "universe": universe, "uni_codes": uni_codes, "mkt": mkt_info, "verdicts": verdicts, "own": OWNR, "is": IS, "oos": OOS, "curves": curves,
         "split": split, "base": base, "journal": j, "frames": {c: frames[c] for c in mine if c in frames}, "names": names,
         "asof": str(asof.date()), "gen": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
