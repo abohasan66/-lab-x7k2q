@@ -28,12 +28,39 @@ def e(x):
     return html.escape(str(x))
 
 
+def yahoo_tasi(now):
+    """بديل بلا حصة: تاسي من ياهو (شموع 5 دقائق ثم اليومي)."""
+    try:
+        import yfinance as yf
+        t = yf.Ticker(C.TASI_TICKER)
+        h = t.history(period="5d", interval="5m")
+        if h is None or h.empty:
+            h = t.history(period="10d", interval="1d")
+        if h is None or len(h) < 2:
+            return None
+        idx = h.index.tz_convert("Asia/Riyadh") if getattr(h.index, "tz", None) is not None else h.index
+        days = pd.Series(idx.date, index=h.index)
+        lastd = days.iloc[-1]
+        prev = h["Close"][days < lastd]
+        if prev.empty:
+            return None
+        v, pv = float(h["Close"].iloc[-1]), float(prev.iloc[-1])
+        live = lastd == now.date() and 10 <= now.hour < 15
+        return {"value": v, "chg": (v / pv - 1) * 100, "pts": v - pv, "date": str(lastd),
+                "label": ("أثناء الجلسة · ياهو" if live else "إغلاق آخر جلسة · ياهو")}
+    except Exception as ex:
+        print("  ! تاسي من ياهو:", str(ex)[:80])
+        return None
+
+
 def write_market(f5, names, uni_codes, mine, outdir, now):
     """يكتب market_frag.html: تاسي من «سهمك» (طلب واحد) + أعلى الأسهم محسوبة من شموع 5 دقائق (بلا حصة)."""
     import lab
-    sk = lab.sahmk_tasi()
+    sk = lab.sahmk_tasi() if (now.minute // 5) % 2 == 0 else None     # «سهمك» كل 10 دقائق فقط لحفظ الحصة
     if sk:
         sk["label"] = "أثناء الجلسة · متأخر 15 دقيقة"
+    else:
+        sk = yahoo_tasi(now)
     rows = []
     gl = max((d.index[-1] for d in f5.values() if not d.empty), default=None)
     if gl is not None:

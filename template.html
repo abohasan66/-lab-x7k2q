@@ -688,7 +688,7 @@ box.querySelectorAll('table.mvt').forEach(function(t){t.classList.toggle('on',t.
 function refresh(){fetch('market_frag.html?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
 if(!t||t.length<50)return;var cur=box.querySelector('.mvb .chips button.on'),k=cur?cur.dataset.m:null;box.innerHTML=t;
 if(k){var b=box.querySelector('.mvb .chips button[data-m="'+k+'"]');if(b)b.click();}}).catch(function(){});}
-setInterval(function(){if(!document.hidden)refresh()},60000);
+refresh();setInterval(function(){if(!document.hidden)refresh()},60000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)refresh()});
 })();</script>
 <script>document.querySelectorAll('.chips.lf').forEach(g=>{const sec=g.closest('section');const ap=f=>{let n=0;sec.querySelectorAll('.fc').forEach(c=>{const v=c.dataset.v,s=c.dataset.s;const on=f==='all'||(f==='sig'&&s==='1')||(f==='best'&&(v==='ok'||v==='watch'));c.style.display=on?'':'none';if(on)n++;});sec.querySelector('.lfe').style.display=n?'none':'';};g.querySelectorAll('button').forEach(b=>b.onclick=()=>{g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));ap(b.dataset.f);});ap('best');});</script>

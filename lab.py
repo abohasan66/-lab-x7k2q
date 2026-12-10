@@ -147,6 +147,26 @@ def sahmk_movers(limit=7):
     return out or None
 
 
+def movers_from_frames(frames, names, limit=7):
+    """بديل «سهمك»: أعلى الأسهم من بياناتنا اليومية (آخر جلسة)."""
+    rows = []
+    last = max((d.index[-1] for d in frames.values() if len(d)), default=None)
+    for c, d in frames.items():
+        if len(d) < 2 or d.index[-1] != last or c not in names:
+            continue
+        px, pv = float(d.Close.iat[-1]), float(d.Close.iat[-2])
+        if pv <= 0:
+            continue
+        rows.append({"symbol": c, "name": names[c], "price": px, "change_percent": (px / pv - 1) * 100,
+                     "volume": float(d.Volume.iat[-1]), "value": px * float(d.Volume.iat[-1])})
+    if not rows:
+        return None
+    return {"gainers": sorted(rows, key=lambda r: -r["change_percent"])[:limit],
+            "losers": sorted(rows, key=lambda r: r["change_percent"])[:limit],
+            "volume": sorted(rows, key=lambda r: -r["volume"])[:limit],
+            "value": sorted(rows, key=lambda r: -r["value"])[:limit]}
+
+
 def movers_html(mv, sk, mkt, uni_codes, mine, asof=None, src=None):
     if not sk and not mv:
         return ""
@@ -1232,7 +1252,7 @@ def main():
         print("لا توجد بيانات. تحقق من الاتصال بالإنترنت."); return
 
     # فلتر السوق (تاسي)
-    mkt, mkt_info = None, None
+    mkt, mkt_info, mdf = None, None, None
     sk = sahmk_tasi()
     movers = sahmk_movers()
     if C.MARKET_FILTER:
@@ -1250,6 +1270,16 @@ def main():
             mkt_info = {"ok": bool(mkt.iloc[-1]), "date": str(mkt.index[-1].date()), "src": "breadth"}
             print(f"  ✓ تعذّر تحميل تاسي؛ استُخدم مؤشر السوق المحسوب من الأسهم: {'يسمح' if mkt_info['ok'] else 'يوقف'} الشراء")
 
+    if sk is None and C.MARKET_FILTER and mdf is not None and len(mdf) > 1:     # بديل مجاني إن توقفت حصة «سهمك»
+        v, pv = float(mdf["Close"].iat[-1]), float(mdf["Close"].iat[-2])
+        sk = {"value": v, "chg": (v / pv - 1) * 100, "pts": v - pv, "date": str(mdf.index[-1].date()),
+              "label": "إغلاق آخر جلسة · ياهو", "n": 0, "hist": mdf["Close"]}
+        print("  ✓ تاسي من ياهو (بديل)")
+    if movers is None:
+        _nm = {c: n for c, n in todo}
+        movers = movers_from_frames(frames, _nm)
+        if movers:
+            print("  ✓ أعلى الأسهم من بياناتنا (بديل)")
     if mkt_info is not None and sk:
         mkt_info["sk"] = sk
 
