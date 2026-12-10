@@ -547,7 +547,21 @@ def _rs(d):
     return (rel20 > 0.05) & (rel60 > 0.08) & (d.Close > d.SMA50) & (d.Close > d.HH20) & (d.VOLR > 1.2)
 
 
-STRATEGIES = {**CORE, **GIANTS, **COURSES, "council": {
+def _pullrs(d):
+    """ارتداد على متوسط 20 في اتجاه صاعد لسهم يتفوق على السوق خلال 60 يوماً بأكثر من 5 نقاط."""
+    if MKT_IDX is None:
+        return pd.Series(False, index=d.index)
+    m = MKT_IDX.reindex(d.index, method="ffill")
+    rel60 = (d.Close / d.Close.shift(60) - 1) - (m / m.shift(60) - 1)
+    return ((d.SMA20 > d.SMA50) & (d.Close.shift(1) < d.SMA20.shift(1)) & (d.Close > d.SMA20)
+            & (d.Close > d.High.shift(1)) & (rel60 > 0.05))
+
+
+STRATEGIES = {**CORE, **GIANTS, **COURSES, "pullrs": {
+    "name": "ارتداد + تفوق على السوق",
+    "rule": "متوسط 20 فوق متوسط 50، ونزل السعر أمس تحت متوسط 20 ثم عاد اليوم فأغلق فوقه وفوق قمة أمس، والسهم يتفوق على مؤشر السوق بأكثر من 5 نقاط خلال 60 يوماً. أضفناه لأنه الأقرب للنجاح في اختبار الدفعة الجديدة (جُرّبت 18 تنويعة)، فيبقى تحت المراقبة حتى يثبت في السجل الحي.",
+    "fn": _pullrs,
+}, "council": {
     "name": "مجلس المؤشرات",
     "rule": f"يتفق {C.COUNCIL_MIN} مؤشرات أو أكثر من المؤشرات الإحدى عشر على السهم نفسه في اليوم نفسه. نقيس هل الاتفاق يرفع الدقة فعلاً.",
     "fn": _council,
