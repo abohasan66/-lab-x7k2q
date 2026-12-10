@@ -136,7 +136,7 @@ def sahmk_movers(limit=7):
     return out or None
 
 
-def movers_html(mv, sk, mkt, uni_codes, mine):
+def movers_html(mv, sk, mkt, uni_codes, mine, asof=None, src=None):
     if not sk and not mv:
         return ""
     def tag(c):
@@ -180,7 +180,7 @@ def movers_html(mv, sk, mkt, uni_codes, mine):
             first = False
         if chips:
             h += (f'<div class="mvb"><h3>أعلى الأسهم</h3><div class="chips">{chips}</div>{tables}'
-                  f'<p class="note">المصدر: «سهمك» · متأخر 15 دقيقة · حُدِّث مع آخر تشغيل للمختبر</p></div>')
+                  f'<p class="note">المصدر: {src or "«سهمك»"} · متأخر 15 دقيقة · حُدِّث {asof or "مع آخر تشغيل للمختبر"}</p></div>')
     return f'<div class="mk">{h}</div>'
 
 

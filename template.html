@@ -326,7 +326,7 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 <main class="wrap">
 <section id="mkt" class="on">
   <h2>السوق</h2>
-  {{MOVERS}}
+  <div id="mklive">{{MOVERS}}</div>
 </section>
 
 <section id="sig">
@@ -674,7 +674,17 @@ document.querySelectorAll('svg.chart').forEach(svg=>{
   svg.addEventListener('pointermove',move);svg.addEventListener('pointerdown',move);svg.addEventListener('pointerleave',out);
 });
 </script>
-<script>document.querySelectorAll('.mvb .chips button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.mvb .chips button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('table.mvt').forEach(t=>t.classList.toggle('on',t.id==='m-'+b.dataset.m));});</script>
+<script>(function(){
+var box=document.getElementById('mklive');
+box.addEventListener('click',function(e){var b=e.target.closest('.mvb .chips button');if(!b)return;
+box.querySelectorAll('.mvb .chips button').forEach(function(x){x.classList.toggle('on',x===b)});
+box.querySelectorAll('table.mvt').forEach(function(t){t.classList.toggle('on',t.id==='m-'+b.dataset.m)});});
+function refresh(){fetch('market_frag.html?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
+if(!t||t.length<50)return;var cur=box.querySelector('.mvb .chips button.on'),k=cur?cur.dataset.m:null;box.innerHTML=t;
+if(k){var b=box.querySelector('.mvb .chips button[data-m="'+k+'"]');if(b)b.click();}}).catch(function(){});}
+setInterval(function(){if(!document.hidden)refresh()},60000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)refresh()});
+})();</script>
 <script>document.querySelectorAll('.chips.lf').forEach(g=>{const sec=g.closest('section');const ap=f=>{let n=0;sec.querySelectorAll('.fc').forEach(c=>{const v=c.dataset.v,s=c.dataset.s;const on=f==='all'||(f==='sig'&&s==='1')||(f==='best'&&(v==='ok'||v==='watch'));c.style.display=on?'':'none';if(on)n++;});sec.querySelector('.lfe').style.display=n?'none':'';};g.querySelectorAll('button').forEach(b=>b.onclick=()=>{g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));ap(b.dataset.f);});ap('best');});</script>
 </body>
 </html>

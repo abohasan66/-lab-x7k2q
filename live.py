@@ -18,6 +18,46 @@ def e(x):
     return html.escape(str(x))
 
 
+def write_market(f5, names, uni_codes, mine, outdir, now):
+    """يكتب market_frag.html: تاسي من «سهمك» (طلب واحد) + أعلى الأسهم محسوبة من شموع 5 دقائق (بلا حصة)."""
+    import lab
+    sk = lab.sahmk_tasi()
+    if sk:
+        sk["label"] = "أثناء الجلسة · متأخر 15 دقيقة"
+    rows = []
+    gl = max((d.index[-1] for d in f5.values() if not d.empty), default=None)
+    if gl is not None:
+        day = pd.Timestamp(gl).normalize()
+        for c, d in f5.items():
+            if d.empty or c not in names:
+                continue
+            ix = d.index.normalize()
+            t, pv = d[ix == day], d[ix < day]
+            if t.empty or pv.empty:
+                continue
+            pdc = float(pv["Close"].iloc[-1]); px = float(t["Close"].iloc[-1])
+            if pdc <= 0:
+                continue
+            rows.append({"symbol": c, "name": names[c], "price": px, "change_percent": (px / pdc - 1) * 100,
+                         "volume": float(t["Volume"].sum()), "value": float((t["Close"] * t["Volume"]).sum())})
+    mv = {}
+    if rows:
+        mv["gainers"] = sorted(rows, key=lambda r: -r["change_percent"])[:7]
+        mv["losers"] = sorted(rows, key=lambda r: r["change_percent"])[:7]
+        mv["volume"] = sorted(rows, key=lambda r: -r["volume"])[:7]
+        mv["value"] = sorted(rows, key=lambda r: -r["value"])[:7]
+    mkt = None
+    try:
+        m = re.search(r'<span class="st (ok|bad)">', open(os.path.join(outdir, "index.html"), encoding="utf-8").read())
+        if m:
+            mkt = {"ok": m.group(1) == "ok"}
+    except Exception:
+        pass
+    frag = lab.movers_html(mv or None, sk, mkt, uni_codes, mine, asof=now.strftime("%H:%M"), src="أسهمنا (قائمتك + المقاصد)")
+    open(os.path.join(outdir, "market_frag.html"), "w", encoding="utf-8").write(frag or "")
+    print("market_frag:", len(frag or ""), "حرفاً")
+
+
 def main():
     out = arg("--out", os.path.join(BASE, "live.html"))
     uni = pd.read_csv(os.path.join(BASE, C.UNIVERSE_FILE), dtype={"code": str}, encoding="utf-8-sig")
@@ -87,6 +127,11 @@ def main():
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     open(out, "w", encoding="utf-8").write(page)
     print("تم:", out)
+    try:
+        if not DEMO and f5:
+            write_market(f5, names, set(str(c).strip() for c in uni.code), set(mine), os.path.dirname(os.path.abspath(out)), now)
+    except Exception as ex:
+        print("  ! تعذّر تحديث السوق:", str(ex)[:120])
 
 
 if __name__ == "__main__":
