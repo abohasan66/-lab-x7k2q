@@ -107,7 +107,18 @@ def sahmk_tasi():
     else:
         label = "إغلاق آخر جلسة"
     print(f"  ✓ سهمك: تاسي {float(val):,.2f} ({chg}%) — أرشيفنا {len(h)} يوماً")
-    return {"value": float(val), "chg": chg, "date": day, "label": label, "n": len(h), "hist": h["Close"].astype(float)}
+    print("  ℹ حقول ملخص السوق:", {k: (v if not isinstance(v, (list, dict)) else type(v).__name__) for k, v in js.items()})
+    pts = js.get("index_change")
+    try:
+        pts = float(pts)
+    except Exception:
+        pts = None
+    if pts is None and chg is not None:
+        try:
+            pts = float(val) - float(val) / (1 + float(chg) / 100)      # من النسبة: القيمة − الإغلاق السابق
+        except Exception:
+            pts = None
+    return {"value": float(val), "chg": chg, "pts": pts, "date": day, "label": label, "n": len(h), "hist": h["Close"].astype(float), "raw": js}
 
 
 
@@ -150,8 +161,26 @@ def movers_html(mv, sk, mkt, uni_codes, mine, asof=None, src=None):
         st = ""
         if mkt is not None:
             st = '<span class="st ok">فوق متوسط 50</span>' if mkt["ok"] else '<span class="st bad">تحت متوسط 50</span>'
+        pts = num(sk.get("pts"))
+        raw = sk.get("raw") or {}
+        extra = ""
+        br = sk.get("br")
+        if br:
+            extra += f'<span class="ex"><small>الصاعدة</small><b class="pos">{br["up"]}</b></span><span class="ex"><small>الهابطة</small><b class="neg">{br["down"]}</b></span><span class="ex"><small>بلا تغيّر</small><b>{br["flat"]}</b></span>'
+        for k, lbl in (("index_high", "أعلى اليوم"), ("index_low", "أدنى اليوم")):
+            v = num(raw.get(k))
+            if v:
+                extra += f'<span class="ex"><small>{lbl}</small><b>{fmt(v)}</b></span>'
+        tv = num(raw.get("total_value") or raw.get("turnover") or raw.get("value"))
+        if tv:
+            extra += f'<span class="ex"><small>قيمة التداول</small><b>{tv/1e9:,.1f} مليار</b></span>'
+        chg_html = ""
+        if pts is not None or ch is not None:
+            chg_html = (f'<span class="c {cls}"><b class="pt">{"" if pts is None else f"{pts:+,.2f}"}</b>'
+                        f'{"" if ch is None else f" <i>({ch:+.2f}%)</i>"}</span>')
         h += (f'<div class="tasi"><div><small>تاسي · {sk.get("label") or bd(sk["date"])}</small><span class="v">{fmt(sk["value"])}</span>'
-              f'{"" if ch is None else f"<span class=\"c {cls}\">{ch:+.2f}%</span>"}</div>{st}</div>')
+              f'{chg_html}</div>{st}</div>'
+              + (f'<div class="tex">{extra}</div>' if extra else ""))
     if mv:
         tabs = [("gainers", "الأكثر ارتفاعاً", "التغيّر %"), ("losers", "الأكثر انخفاضاً", "التغيّر %"),
                 ("volume", "الحجم", "الحجم (مليون سهم)"), ("value", "القيمة", "القيمة (مليون ﷼)")]

@@ -50,6 +50,9 @@ def write_market(f5, names, uni_codes, mine, outdir, now):
                 continue
             rows.append({"symbol": c, "name": names[c], "price": px, "change_percent": (px / pdc - 1) * 100,
                          "volume": float(t["Volume"].sum()), "value": float((t["Close"] * t["Volume"]).sum())})
+    if sk and rows:
+        sk["br"] = {"up": sum(1 for r in rows if r["change_percent"] > 0.005), "down": sum(1 for r in rows if r["change_percent"] < -0.005)}
+        sk["br"]["flat"] = len(rows) - sk["br"]["up"] - sk["br"]["down"]
     mv = {}
     if rows:
         mv["gainers"] = sorted(rows, key=lambda r: -r["change_percent"])[:7]
