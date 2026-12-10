@@ -285,6 +285,11 @@ table.mvt{width:100%;border-collapse:collapse;display:none}table.mvt.on{display:
 .rk.r1{background:#f5b800}.rk.r2{background:#9fb3c8}.rk.r3{background:#d9a37f}
 .t{font-style:normal;font-size:11px;padding:2px 7px;border-radius:99px;margin-inline-start:6px}.t.me{background:#e3efff;color:#0d3d80}.t.mq{background:#e6f5ec;color:#1d6b3a}
 .mvb .note{font-size:12.5px;color:var(--t3);margin:8px 4px}
+.fc summary{list-style:none;cursor:pointer}.fc summary::-webkit-details-marker{display:none}
+.fc .brief{margin:6px 0 2px;color:var(--t2);font-size:15px}.fc .more-t{font-size:13px;color:#257de0}
+.fc details[open] .more-t{display:none}
+.labsum{background:rgba(255,255,255,.85);border:1px solid rgba(120,150,200,.2);border-radius:14px;padding:12px 14px;margin:8px 0 10px;font-size:15.5px;line-height:1.7}
+.chips.lf{margin-bottom:12px}
 </style>
 </head>
 <body>
@@ -333,7 +338,7 @@ table.mvt{width:100%;border-collapse:collapse;display:none}table.mvt.on{display:
   <h2>مختبر المؤشرات</h2>
   <p class="lead">كل مؤشر اختُبر على {{YEARS}} سنوات لكل أسهم القائمة بخطة صفقة واحدة. المنطقة المظللة فترة اختبار لم يرها المؤشر (من {{SPLIT}}). المحور: الربح التراكمي بوحدة R، أي بمضاعفات المخاطرة.</p>
   <div class="legend"><span><i style="background:var(--s1)"></i>الربح التراكمي</span></div>
-  <div class="grid">{{LABCARDS}}</div>
+  {{LABCARDS}}
   <p class="lead" style="margin-top:14px">المعيار العشوائي (دخول بلا مؤشر بنفس الخطة) في فترة الاختبار: إصابة {{BASEWIN}} · متوسط {{BASEEXP}}R. المؤشر الذي لا يتفوق عليه لا قيمة له.</p>
 </section>
 
@@ -341,7 +346,7 @@ table.mvt{width:100%;border-collapse:collapse;display:none}table.mvt.on{display:
   <h2>استراتيجيات الدورات</h2>
   <p class="lead">قواعد من دورات المضاربة حُوّلت إلى شروط حسابية واختُبرت بالطريقة نفسها: {{YEARS}} سنوات، وفترة اختبار لم ترها القاعدة (من {{SPLIT}}). تُعرض أولاً بخطة الصفقة الموحّدة للمقارنة العادلة، ثم بوقف الدورة نفسها.</p>
   <p class="lead">الدورة تعمل على فاصلين: خلفية على فاصل كبير ودخول على فاصل صغير (ساعة فأقل). هنا الإصدار اليومي فقط؛ والدخول اللحظي يُضاف حين تتوفر بيانات لحظية. إشارات هذه القواعد تظهر في «إشارات الغد» وتُسجَّل في السجل الحي مثل غيرها.</p>
-  <div class="grid">{{CRSCARDS}}</div>
+  {{CRSCARDS}}
 </section>
 
 <section id="dis">
@@ -635,6 +640,7 @@ document.querySelectorAll('svg.chart').forEach(svg=>{
   svg.addEventListener('pointermove',move);svg.addEventListener('pointerdown',move);svg.addEventListener('pointerleave',out);
 });
 </script>
-<script>document.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.chips button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('table.mvt').forEach(t=>t.classList.toggle('on',t.id==='m-'+b.dataset.m));});</script>
+<script>document.querySelectorAll('.mvb .chips button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.mvb .chips button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('table.mvt').forEach(t=>t.classList.toggle('on',t.id==='m-'+b.dataset.m));});</script>
+<script>document.querySelectorAll('.chips.lf').forEach(g=>{const sec=g.closest('section');const ap=f=>{let n=0;sec.querySelectorAll('.fc').forEach(c=>{const v=c.dataset.v,s=c.dataset.s;const on=f==='all'||(f==='sig'&&s==='1')||(f==='best'&&(v==='ok'||v==='watch'));c.style.display=on?'':'none';if(on)n++;});sec.querySelector('.lfe').style.display=n?'none':'';};g.querySelectorAll('button').forEach(b=>b.onclick=()=>{g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));ap(b.dataset.f);});ap('best');});</script>
 </body>
 </html>

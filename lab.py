@@ -969,8 +969,12 @@ def build_report(ctx):
         a, b = S["is"][key], S["oos"][key]
         edge = b["expR"] - base["expR"]
         row = lambda lbl, f: f'<tr><th>{lbl}</th><td>{f(a)}</td><td>{f(b)}</td></tr>'
-        card = f'''<article class="strat-card">
-  <header><h3>{s["name"]}</h3><span class="badge {vcls}"><i></i>{vtxt}</span></header>
+        nsig = S.get("sigkeys", {}).get(key, 0)
+        brief = (f'من كل 100 صفقة ربحت {b["win"]:.0f} · ' + ("النتيجة ربح" if b["expR"] > 0 else "النتيجة خسارة")
+                 + (f' · <b class="pos">له إشارة اليوم ({nsig})</b>' if nsig else ''))
+        card = f'''<article class="strat-card fc" data-v="{vcls}" data-s="{1 if nsig else 0}"><details>
+  <summary><header><h3>{s["name"]}</h3><span class="badge {vcls}"><i></i>{vtxt}</span></header>
+  <p class="brief">{brief}</p><span class="more-t">التفاصيل ▾</span></summary>
   {('<p class="who">🏆 ' + s["who"] + '</p>') if s.get("who") else ''}{('<p class="who">📚 ' + s["course"] + ' — ' + s["lesson"] + '</p>') if s.get("course") else ''}
   <p class="rule">{s["rule"]}</p>
   <p class="why {vcls}">{why(vcls, a, b)}</p>
@@ -987,11 +991,25 @@ def build_report(ctx):
   </table>
   <p class="edge">الأفضلية على الدخول العشوائي في فترة الاختبار: <b class="{'pos' if edge>0 else 'neg'}">{sgn(edge,2,"R")}</b> لكل صفقة</p>
   {own_html(key)}
-</article>'''
+</details></article>'''
         if s.get("course"):
             crs += card
         else:
             lab += card
+
+    def lab_head(keys):
+        ok = [STRATEGIES[k]["name"] for k in keys if S["verdicts"][k][0] == "ok"]
+        wt = [STRATEGIES[k]["name"] for k in keys if S["verdicts"][k][0] == "watch"]
+        bad = sum(1 for k in keys if S["verdicts"][k][0] == "bad")
+        t = ("✅ الناجح: " + "، ".join(ok)) if ok else "لا يوجد مؤشر ناجح حالياً"
+        if wt:
+            t += " · 🟡 تحت المراقبة: " + "، ".join(wt)
+        t += f" · ❌ مرفوض: {bad}"
+        return (f'<div class="labsum">{t}</div><div class="chips lf"><button class="on" data-f="best">الأفضل</button>'
+                f'<button data-f="sig">لها إشارة اليوم</button><button data-f="all">الكل</button></div>'
+                f'<div class="empty lfe" style="display:none">لا يوجد ما يطابق هذا الاختيار الآن.</div>')
+    lab = lab_head([k for k, v in STRATEGIES.items() if not v.get("course")]) + '<div class="grid">' + lab + '</div>'
+    crs = lab_head([k for k, v in STRATEGIES.items() if v.get("course")]) + '<div class="grid">' + crs + '</div>'
 
     # --- السجل الحي
     j = S["journal"]
@@ -1226,6 +1244,9 @@ def main():
                                 "w": weight[verdicts[key][0]], "e": OOS[key]["expR"],
                                 "volr": float(d["VOLR"].iat[-1]), "agree": agree})
     signals.sort(key=lambda x: (-x["w"], -x["e"]))
+    sigkeys = {}
+    for x in signals:
+        sigkeys[x["key"]] = sigkeys.get(x["key"], 0) + 1
 
     def pick(sigs):
         cc = {x["code"] for x in sigs if x["key"] == "council"}
@@ -1286,7 +1307,7 @@ def main():
     j.to_csv(journal_path(), index=False, encoding="utf-8-sig")
 
     html = build_report({
-        "movers": movers, "hourly": hctx, "intra": ictx, "signals": display, "scan": scan_ok, "scan_hidden": scan_hidden, "nscan": len([c for c in frames if c in uni_codes]),
+        "sigkeys": sigkeys, "movers": movers, "hourly": hctx, "intra": ictx, "signals": display, "scan": scan_ok, "scan_hidden": scan_hidden, "nscan": len([c for c in frames if c in uni_codes]),
         "nall": len(frames), "universe": universe, "uni_codes": uni_codes, "mkt": mkt_info, "verdicts": verdicts, "own": OWNR, "is": IS, "oos": OOS, "curves": curves,
         "split": split, "base": base, "journal": j, "frames": {c: frames[c] for c in mine if c in frames}, "names": names,
         "asof": str(asof.date()), "gen": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
