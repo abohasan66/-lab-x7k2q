@@ -10,6 +10,16 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 DEMO = "--demo" in sys.argv
 
 
+EXTRA = '''<style>.wlb{overflow-x:auto;background:#fff;border:1px solid rgba(120,150,200,.2);border-radius:16px;padding:4px 6px}
+table.wl{width:100%;border-collapse:collapse;font-size:14.5px}table.wl th{font-size:12.5px;color:#7b8794;font-weight:600;text-align:center;padding:8px 4px;white-space:nowrap}
+table.wl td{padding:9px 4px;border-top:1px solid rgba(120,150,200,.15);text-align:center}table.wl td.nm{text-align:right}
+table.wl td.nm b{display:block;font-size:15px}table.wl td.nm small{color:#7b8794;font-size:12px}
+table.wl td.n{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}table.wl .pos{color:#0b8f4d}table.wl .neg{color:#d23b3b}
+.wln{font-size:12.5px;color:#7b8794;margin:8px 4px}</style>
+<script>if(window.top!==window){document.addEventListener('DOMContentLoaded',function(){var a=document.querySelector('.livelink');if(a)a.style.display='none'})}</script>
+'''
+
+
 def arg(name, default):
     return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else default
 
@@ -112,6 +122,21 @@ def main():
         body = f'<div class="tmr {"ok" if good else "mut"}"><small>{e(state)}</small><b>{len(good)} إشارة قائمة الآن</b>' \
                f'<span>آخر شمعة <bdi>{e(asof)}</bdi> · الأسعار متأخرة نحو 10 إلى 15 دقيقة. التنفيذ والسعر اللحظي في تطبيق سهم.</span>' \
                f'<em>{len(rest)} إشارة ظهرت اليوم وانتهت شروطها (تبقى مسجّلة بوقت ظهورها)</em></div>'
+        order = {c: i for i, c in enumerate(mine)}
+        wl = sorted(snap["rows"], key=lambda r: order.get(r["code"], 99))
+        def f(v, spec):
+            return "—" if v is None else format(v, spec)
+        trs = ""
+        for r in wl:
+            ch = r["chg"]; cls = "pos" if (ch or 0) > 0 else ("neg" if (ch or 0) < 0 else "")
+            vw = r["vwap"]
+            trs += (f'<tr><td class="nm"><b>{e(r["name"])}</b><small>{e(r["code"])}</small></td><td class="n">{r["px"]:.2f}</td>'
+                    f'<td class="n {cls}">{"—" if ch is None else format(ch, "+.2f") + "%"}</td>'
+                    f'<td class="n">{f(r["rvol"], ".1f")}×</td><td class="n {"pos" if vw > 0 else "neg"}">{format(vw, "+.1f")}%</td></tr>')
+        if trs:
+            body += ('<h2 class="sub">أسهم قائمتي الآن</h2><div class="wlb"><table class="wl"><thead><tr><th>السهم</th><th>السعر</th>'
+                     '<th>التغيّر</th><th>الحجم</th><th>عن VWAP</th></tr></thead><tbody>' + trs +
+                     '</tbody></table></div><p class="wln">التغيّر عن إغلاق أمس. الحجم النسبي: حجم الشمعة مقارنة بالمعتاد في الوقت نفسه. VWAP: متوسط سعر اليوم مرجّحاً بالحجم.</p>')
         body += '<h2 class="sub">إشارات قائمة الآن</h2><div class="grid">' + ("".join(card(x) for x in good[:20]) or
                 '<div class="empty big">لا توجد إشارة قائمة الآن.</div>') + '</div>'
         if rest:
@@ -120,9 +145,10 @@ def main():
     page = f'''<!doctype html><html lang="ar" dir="rtl">{head}<body>
 <div class="top"><div class="wrap"><div class="brand"><div><h1>الجلسة الآن <span>◆</span></h1>
 <div class="owner">{e(C.OWNER)}</div></div><div class="asof">آخر شمعة<b><bdi>{e(asof)}</bdi></b>حُدِّث <bdi>{now.strftime("%H:%M")}</bdi></div></div>
-<a class="livelink" href="index.html">← المختبر الكامل</a></div></div>
+<a class="livelink" href="index.html" target="_top">← المختبر الكامل</a></div></div>
 <main class="wrap" style="padding-top:16px">{body}
 <div class="foot">أسعار Yahoo متأخرة عن السوق. هذه مراقبة وصفقات وهمية وليست توصية ولا نصيحة استثمارية.</div></main>
+{EXTRA}
 <meta http-equiv="refresh" content="300"></body></html>'''
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     open(out, "w", encoding="utf-8").write(page)
