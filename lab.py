@@ -92,11 +92,13 @@ def sahmk_tasi():
     val = js.get("index_value"); chg = js.get("index_change_percent")
     if val is None:
         print("  ! سهمك: رد غير متوقع، المفاتيح:", list(js)[:15]); return None
-    day = str(js.get("updated_at") or "")[:10] or (dt.datetime.utcnow() + dt.timedelta(hours=3)).strftime("%Y-%m-%d")
+    now = dt.datetime.utcnow() + dt.timedelta(hours=3)
+    day = str(js.get("updated_at") or "")[:10] or now.strftime("%Y-%m-%d")
     path = os.path.join(DATA_DIR, "tasi_sahmk.csv")
     h = pd.read_csv(path, index_col=0) if os.path.exists(path) else pd.DataFrame(columns=["Close", "chg"])
-    h.loc[day] = [float(val), float(chg) if chg is not None else np.nan]
-    h.sort_index().to_csv(path)
+    if now.hour * 60 + now.minute >= 15 * 60 + 20 and now.weekday() not in (4, 5):   # يُحفظ فقط بعد إغلاق جلسة اليوم
+        h.loc[day] = [float(val), float(chg) if chg is not None else np.nan]
+        h.sort_index().to_csv(path)
     print(f"  ✓ سهمك: تاسي {float(val):,.2f} ({chg}%) — أرشيفنا {len(h)} يوماً")
     return {"value": float(val), "chg": chg, "date": day, "n": len(h), "hist": h["Close"].astype(float)}
 
