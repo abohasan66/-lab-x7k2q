@@ -234,6 +234,7 @@ nav button.on{color:#0d3d80;background:linear-gradient(180deg,rgba(255,255,255,.
 .srch:focus,input.sh:focus{outline:2px solid rgba(37,125,224,.35)}
 .tip{background:rgba(255,255,255,.9);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.95);border-radius:12px;box-shadow:0 10px 26px rgba(40,70,130,.2)}
 table.tb th,table.tb td{border-bottom:1px solid rgba(120,150,200,.16)}
+#live table.opt td.nm{white-space:normal;text-align:right;min-width:70px}#live table.opt small{display:block;color:var(--t3);font-size:11.5px;margin-top:2px}#live table.opt td.n{direction:ltr;unicode-bidi:isolate;text-align:center}#live table.opt th{text-align:center}#live table.opt th:first-child{text-align:right}#live table.opt{font-size:13.5px}#live .subh{margin:14px 4px 8px;font-size:17px}#live .panel .note{font-size:12.5px;color:var(--t3);margin:8px 4px}
 #live .panel,#dis .panel{overflow-x:auto}#live table.tb{font-size:14px}#live table.tb th,#live table.tb td{padding:8px 3px}#live table.tb th:first-child,#live table.tb td:first-child{white-space:normal;min-width:84px}#live table.tb thead th{font-size:12.5px}
 .kpi small,.tmr small{letter-spacing:.2px}
 h2{font-size:22.5px;letter-spacing:-.1px}
@@ -391,8 +392,9 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
   <div class="today">
     <div><b class="pos">{{TODAYW}}</b><small>صح · آخر يوم</small></div>
     <div><b class="neg">{{TODAYL}}</b><small>خطأ · آخر يوم</small></div>
-    <div><b>{{PEND}}</b><small>بانتظار النتيجة</small></div>
+    <div class="gopen" style="cursor:pointer"><b>{{PEND}}</b><small>بانتظار النتيجة ↓</small></div>
   </div>
+  {{OPENPOS}}
   <div class="panel"><table class="tb">
     <thead><tr><th>المؤشر</th><th>مُقيَّمة</th><th>صح</th><th>خطأ</th><th>الدقة</th><th>متوسط R</th></tr></thead>
     <tbody>{{LIVEROWS}}</tbody></table></div>
@@ -589,6 +591,7 @@ function go(t){
   const m=document.querySelector('main');scrollTo({top:m?m.offsetTop-8:0,behavior:'smooth'});
 }
 document.querySelectorAll('button[data-t]').forEach(b=>b.onclick=()=>go(b.dataset.t));
+document.querySelectorAll('.gopen').forEach(b=>b.onclick=()=>{const t=document.getElementById('openpos');if(t)t.scrollIntoView({behavior:'smooth',block:'start'})});
 document.getElementById('bmore').onclick=()=>document.getElementById('sheet').classList.toggle('open');
 document.querySelector('.sh-bg').onclick=()=>document.getElementById('sheet').classList.remove('open');
 (function(){const q=document.getElementById('gq');if(!q)return;q.oninput=()=>{const v=q.value.trim();

@@ -1041,6 +1041,28 @@ def build_report(ctx):
         jrows += (f'<tr><td>{bd(str(r.signal_date)[5:])}</td><td>{r["name"]}</td><td>{STRATEGIES[r.strategy]["name"]}</td>'
                   f'<td><span class="tag {cls}">{txt}</span></td><td class="{"pos" if pd.notna(r.ret) and float(r.ret)>0 else ("neg" if pd.notna(r.ret) else "")}">{ret}</td></tr>')
 
+    # --- الصفقات المفتوحة والمنتظرة (مع الأسعار)
+    lp = S.get("lastpx", {})
+    orows = ""
+    for _, r in pend.sort_values("signal_date", ascending=False).iterrows():
+        isopen = r.status == "open"
+        ent = float(r.entry) if isopen and pd.notna(r.entry) else float(r.trigger)
+        px, pdte = lp.get(str(r.code), (None, ""))
+        if isopen and px:
+            pl = (px / ent - 1) * 100
+            now_c = f'{fmt(px)}<small class="{"pos" if pl > 0 else "neg"}">{pl:+.1f}%</small>'
+        else:
+            now_c = "—" if not px else fmt(px)
+        st = '<span class="tag">مفتوحة</span>' if isopen else '<span class="tag mut">تنتظر الدخول</span>'
+        orows += (f'<tr><td class="nm"><b>{r["name"]}</b><small>{STRATEGIES[r.strategy]["name"]}</small><small>{st} · {bd(str(r.signal_date)[5:])}</small></td>'
+                  f'<td class="n">{fmt(ent)}</td><td class="n neg">{fmt(float(r.stop))}</td><td class="n pos">{fmt(float(r.target))}</td><td class="n">{now_c}</td></tr>')
+    open_html = ""
+    if orows:
+        open_html = ('<h3 id="openpos" class="subh">الصفقات المفتوحة والمنتظرة (' + str(len(pend)) + ')</h3>'
+                     '<div class="panel"><table class="tb opt"><thead><tr><th>السهم</th><th>الدخول</th><th>الوقف</th><th>الهدف</th><th>الآن</th></tr></thead>'
+                     f'<tbody>{orows}</tbody></table>'
+                     '<p class="note">«تنتظر الدخول»: تُفتح الصفقة إذا تجاوز السعر سعر الدخول في الجلسة التالية، وتُلغى إن لم يتجاوزه. «الآن» = آخر إغلاق يومي (وهي صفقات وهمية للاختبار).</p></div>')
+
     # --- الأسهم
     stocks = ""
     for code, d in S["frames"].items():
@@ -1114,7 +1136,7 @@ def build_report(ctx):
         "{{TODAYW}}": str(tw), "{{TODAYL}}": str(tl), "{{TODAYD}}": bd(last_day or "—"),
         "{{PEND}}": str(len(pend)),
         "{{BEST}}": STRATEGIES[best]["name"],
-        "{{MKT}}": mkt_html, "{{MOVERS}}": movers_html(S.get("movers"), (m or {}).get("sk"), m, uni_codes, set(S["frames"].keys())), "{{TODAY}}": today_html, "{{INTRA}}": intra_html, "{{SCANCARDS}}": scan_cards, "{{SCANNOTE}}": scan_note, "{{PURROWS}}": prow, "{{NSTRAT}}": str(len(STRATEGIES)), "{{CARDS}}": cards, "{{LABCARDS}}": lab, "{{CRSCARDS}}": crs, "{{LIVEROWS}}": live_rows, "{{JROWS}}": jrows or
+        "{{MKT}}": mkt_html, "{{MOVERS}}": movers_html(S.get("movers"), (m or {}).get("sk"), m, uni_codes, set(S["frames"].keys())), "{{TODAY}}": today_html, "{{INTRA}}": intra_html, "{{SCANCARDS}}": scan_cards, "{{SCANNOTE}}": scan_note, "{{PURROWS}}": prow, "{{NSTRAT}}": str(len(STRATEGIES)), "{{CARDS}}": cards, "{{LABCARDS}}": lab, "{{CRSCARDS}}": crs, "{{LIVEROWS}}": live_rows, "{{OPENPOS}}": open_html, "{{JROWS}}": jrows or
             '<tr><td colspan="5" class="empty">يبدأ السجل من أول تشغيل، ويكبر يوماً بعد يوم</td></tr>',
         "{{STOCKS}}": stocks,
         "{{BASEEXP}}": sgn(base["expR"], 2), "{{BASEWIN}}": f'{base["win"]:.0f}%',
@@ -1317,6 +1339,7 @@ def main():
         "sigkeys": sigkeys, "movers": movers, "hourly": hctx, "intra": ictx, "signals": display, "scan": scan_ok, "scan_hidden": scan_hidden, "nscan": len([c for c in frames if c in uni_codes]),
         "nall": len(frames), "universe": universe, "uni_codes": uni_codes, "mkt": mkt_info, "verdicts": verdicts, "own": OWNR, "is": IS, "oos": OOS, "curves": curves,
         "split": split, "base": base, "journal": j, "frames": {c: frames[c] for c in mine if c in frames}, "names": names,
+        "lastpx": {c: (float(d["Close"].iat[-1]), str(d.index[-1].date())) for c, d in frames.items() if len(d)},
         "asof": str(asof.date()), "gen": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
     })
     out_dir = C.OUTPUT_DIR if os.path.isabs(C.OUTPUT_DIR) else os.path.join(BASE, C.OUTPUT_DIR)
