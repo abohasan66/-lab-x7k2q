@@ -882,6 +882,25 @@ def bd(x):
     return f"<bdi>{x}</bdi>"
 
 
+def stale_note(asof, frames, mine):
+    """تنبيه إذا كانت الأسعار أقدم من آخر يوم تداول متوقع (مثلاً تعذّر ياهو فاستُخدمت النسخة المحفوظة)."""
+    now = dt.datetime.utcnow() + dt.timedelta(hours=3)                 # توقيت الرياض
+    d = now.date()
+    if now.hour * 60 + now.minute < 15 * 60 + 20:
+        d -= dt.timedelta(days=1)                                       # جلسة اليوم لم تكتمل
+    while d.weekday() in (4, 5):                                        # الجمعة والسبت
+        d -= dt.timedelta(days=1)
+    msg = []
+    if asof.date() < d:
+        msg.append(f"آخر أسعار بتاريخ {asof.date()} — قد تكون قديمة (تعذّر التحديث أو إجازة)")
+    late = [c for c in mine if c in frames and len(frames[c]) and frames[c].index[-1] < asof]
+    if late:
+        msg.append(f"{len(late)} من أسهم قائمتي لم تُحدَّث: {', '.join(late)}")
+    if msg:
+        print("  ! بيانات قديمة:", " · ".join(msg))
+    return " · ".join(msg)
+
+
 def svg_equity(points, split_date, w=420, h=160):
     """منحنى تراكمي بوحدة R. points = [(date, cumR)] — يظلل فترة الاختبار."""
     if len(points) < 2:
@@ -1191,7 +1210,7 @@ def build_report(ctx):
                   f'<span>{t_sub}</span><em>{t_foot}</em></div>')
     rep = {
         "{{OWNER}}": C.OWNER, "{{LAB}}": C.LAB_NAME,
-        "{{ASOF}}": bd(S["asof"]), "{{GEN}}": bd(S["gen"]),
+        "{{ASOF}}": bd(S["asof"]), "{{GEN}}": bd(S["gen"]) + (f'<span style="display:block;color:#d23b3b;font-size:12.5px">⚠ {S["stale"]}</span>' if S.get("stale") else ""),
         "{{DEMO}}": '<div class="demo">نموذج للمعاينة ببيانات تجريبية مولّدة — الأرقام والأسعار لا تمثل أي سهم حقيقي</div>' if DEMO else "",
         "{{NSIG}}": str(len(S["signals"]) + len(S["scan"])), "{{NSTOCKS}}": str(S["nall"]),
         "{{NOK}}": str(sum(1 for v in S["verdicts"].values() if v[0] == "ok")),
@@ -1419,7 +1438,8 @@ def main():
         "nall": len(frames), "universe": universe, "uni_codes": uni_codes, "mkt": mkt_info, "verdicts": verdicts, "own": OWNR, "is": IS, "oos": OOS, "curves": curves,
         "split": split, "base": base, "journal": j, "frames": {c: frames[c] for c in mine if c in frames}, "names": names,
         "lastpx": {c: (float(d["Close"].iat[-1]), str(d.index[-1].date())) for c, d in frames.items() if len(d)},
-        "asof": str(asof.date()), "gen": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "asof": str(asof.date()), "gen": (dt.datetime.utcnow() + dt.timedelta(hours=3)).strftime("%Y-%m-%d %H:%M"),
+        "stale": stale_note(asof, frames, mine),
     })
     out_dir = C.OUTPUT_DIR if os.path.isabs(C.OUTPUT_DIR) else os.path.join(BASE, C.OUTPUT_DIR)
     os.makedirs(out_dir, exist_ok=True)
