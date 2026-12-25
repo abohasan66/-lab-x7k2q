@@ -48,16 +48,16 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 
 /* المصروفات */
 .group{margin-top:20px}
-.group header{display:flex;align-items:flex-end;gap:6px;margin-bottom:6px;padding-left:9px}
+.group header{display:flex;align-items:flex-end;gap:4px;margin-bottom:6px;padding-left:43px}
 .group h2{flex:1;font-size:19px;font-weight:600;line-height:1.35}
-.group header div{width:88px;flex:none;text-align:center;line-height:1.35;font-weight:600;color:var(--t2)}
+.group header div{width:76px;flex:none;text-align:center;line-height:1.35;font-weight:600;color:var(--t2)}
 .group header small{display:block;font-size:14px;font-weight:400;color:var(--t3)}
 .list{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
 .item{border-bottom:1px solid var(--line)}
-.line{display:flex;align-items:center;gap:6px;padding:4px 14px 4px 8px}
+.line{display:flex;align-items:center;gap:4px;padding:4px 14px 4px 4px}
 .item input{border:0;background:none;min-width:0;border-radius:9px}
 .item .nm{flex:1;padding:9px 0;text-overflow:ellipsis}
-.item .am,.item .ac{width:88px;height:44px;flex:none;direction:ltr;text-align:center;font-weight:600;border-radius:9px;padding:0 4px;font-variant-numeric:tabular-nums}
+.item .am,.item .ac{width:76px;font-size:16.5px;height:44px;flex:none;direction:ltr;text-align:center;font-weight:600;border-radius:9px;padding:0 4px;font-variant-numeric:tabular-nums}
 .item .am{background:var(--card2)}
 .item .ac{border:1.5px solid var(--gold-line);background:none}
 .item .ac.zero{color:var(--t3)}
@@ -67,9 +67,9 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .weeks .w4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .weeks label{font-size:14px;color:var(--t2);text-align:center}
 .weeks .w4 input{display:block;width:100%;height:44px;background:var(--card);border:1px solid var(--line);direction:ltr;text-align:center;font-weight:600;color:var(--t1);font-variant-numeric:tabular-nums}
-.weeks .end{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:15.5px;font-weight:600}
+.weeks .end{padding:8px 0 4px;font-size:15.5px;font-weight:600}
 .weeks .end.over span{color:var(--neg)}
-.weeks button{border:0;background:none;color:var(--neg);font-size:15px;padding:10px 0;min-height:44px;flex:none}
+.item .del{width:34px;height:44px;flex:none;border:0;background:none;color:var(--neg);font-size:22px;line-height:1}
 .add{width:100%;border:0;background:none;color:var(--gold);font-weight:600;padding:13px;min-height:48px}
 
 .tools{margin-top:26px;border-top:1px solid var(--line);padding-top:16px}
@@ -154,7 +154,9 @@ const fresh=()=>({salary:0,
   semi:['مصروف المنزل','الجوال','الكهرباء والماء','البنزين'].map(n=>({n,a:0}))});
 
 /* يكمّل البيانات المحفوظة قبل إضافة الأسابيع: w مصروف كل أسبوع من الأربعة */
-const upgrade=d=>{GROUPS.forEach(([g])=>d[g].forEach(i=>{if(!Array.isArray(i.w))i.w=[0,0,0,0]}));return d};
+const upgrade=d=>{GROUPS.forEach(([g])=>{d[g].forEach(i=>{if(!Array.isArray(i.w))i.w=[0,0,0,0]});d[g]=d[g].filter(i=>!blank(i))});return d};
+/* بند بلا اسم ولا مبالغ: يُحذف عند الفتح، ولا يُضاف بند جديد ما دام موجودًا */
+const blank=i=>!i.n.trim()&&!i.a&&!i.w.some(v=>v);
 const round=v=>Math.round(v*100)/100, spent=i=>round(i.w.reduce((s,v)=>s+v,0));
 
 /* ===== الأرقام: تقبل ٠-٩ العربية والفارسية والفاصلة العشرية العربية ===== */
@@ -260,7 +262,8 @@ function render(){
     const l=document.createElement('div');l.className='list';
     D[g].forEach(it=>l.append(row(g,it)));
     const a=document.createElement('button');a.className='add';a.textContent='+ أضف بندًا';
-    a.onclick=()=>{const it={n:'',a:0,w:[0,0,0,0]};D[g].push(it);const r=row(g,it);a.before(r);r.querySelector('.nm').focus();totals();save()};
+    a.onclick=()=>{const e=D[g].findIndex(blank);if(e>=0)return l.children[e].querySelector('.nm').focus();
+      const it={n:'',a:0,w:[0,0,0,0]};D[g].push(it);const r=row(g,it);a.before(r);r.querySelector('.nm').focus();totals();save()};
     l.append(a);s.append(h,l);return s}));
   const b=get(LAST);
   $('bk-last').textContent=b?'آخر نسخة احتياطية: '+b:'لم تأخذ نسخة احتياطية بعد.';
@@ -274,22 +277,22 @@ function row(g,it){
   a.inputMode='decimal';a.placeholder='0';a.autocomplete='off';
   n.oninput=()=>{it.n=n.value;totals();save()};n.onkeydown=e=>{if(e.key==='Enter')a.focus()};
   amount(a,()=>it.a,v=>it.a=v);
-  const four=el('div','w4'),end=el('div','end'),rest=el('span'),x=el('button');
+  const four=el('div','w4'),end=el('div','end'),rest=el('span'),x=el('button','del');
   ['الأول','الثاني','الثالث','الرابع'].forEach((t,k)=>{
     const l=el('label'),i=el('input');i.inputMode='decimal';i.placeholder='0';i.autocomplete='off';i.setAttribute('aria-label','مصروف الأسبوع '+t);
     amount(i,()=>it.w[k],v=>it.w[k]=v);l.append('أسبوع '+(k+1),i);four.append(l)});
-  x.textContent='حذف البند';
+  x.textContent='×';
   x.onclick=()=>{const i=D[g].indexOf(it);D[g].splice(i,1);render();save();
     toast(`حُذف ${it.n||'البند'}`,'تراجع',()=>{D[g].splice(i,0,it);render();save()})};
-  end.append(rest,x);w.append(four,end);w.hidden=true;c.setAttribute('aria-expanded','false');
+  end.append(rest);w.append(four,end);w.hidden=true;c.setAttribute('aria-expanded','false');
   const open=on=>{w.hidden=!on;c.setAttribute('aria-expanded',on)};
   c.onclick=()=>{const on=w.hidden;rows.forEach(o=>o.open(false));open(on)};
   rows.push({open,update(){
     const s=spent(it),left=round(it.a-s),name=it.n||'البند';
     c.textContent=fmt(s);c.classList.toggle('zero',!s);c.classList.toggle('over',left<0);end.classList.toggle('over',left<0);
     rest.textContent=left<0?`تجاوزت المخطط بـ ${fmt(-left)}`:`المتبقي ${fmt(left)}`;
-    a.setAttribute('aria-label','المبلغ المخطط: '+name);c.setAttribute('aria-label',`المصروف الفعلي: ${name}، ${fmt(s)}`)}});
-  line.append(n,a,c);r.append(line,w);return r;
+    x.setAttribute('aria-label','حذف '+name);a.setAttribute('aria-label','المبلغ المخطط: '+name);c.setAttribute('aria-label',`المصروف الفعلي: ${name}، ${fmt(s)}`)}});
+  line.append(n,a,c,x);r.append(line,w);return r;
 }
 function totals(){
   const sum=g=>D[g].reduce((s,i)=>s+i.a,0);
