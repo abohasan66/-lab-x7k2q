@@ -1,0 +1,13 @@
+{
+  "mode": "paper",
+  "start_cash": 100000,
+  "risk_per_trade": 0.005,
+  "max_positions": 3,
+  "max_position_value": 0.33,
+  "daily_loss_stop": 0.02,
+  "max_drawdown": 0.10,
+  "min_avg_value": 3000000,
+  "max_share_of_avg_value": 0.01,
+  "fee_per_side": 0.00178,
+  "slippage_per_side": 0.001
+}

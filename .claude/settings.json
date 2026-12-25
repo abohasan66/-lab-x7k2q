@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Edit(./desk/risk/**)",
+      "Write(./desk/risk/**)",
+      "Edit(./desk/STOP.flag)",
+      "Write(./desk/STOP.flag)"
+    ]
+  }
+}
