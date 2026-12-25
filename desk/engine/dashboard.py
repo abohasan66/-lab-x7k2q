@@ -109,6 +109,7 @@ def build():
     names, limits = data.names(), load_limits()
     state = json.loads(read_text(STATE))
     verdicts = json.loads(read_text(os.path.join(REPORTS, "verdicts.json")) or "{}")
+    verdicts = {s: verdicts[s] for s in core.STRATEGIES if s in verdicts}
     _, market = data.load()
     win, main, watch = winners(), state["main"], state["watch"]
     if win:
@@ -146,7 +147,7 @@ def build():
 <div><b>{e(market.LABEL.iloc[-1])}</b><span>حالة السوق حسب مؤشر المكتب</span></div>
 <div><b>{len(positions)}</b><span>مراكز مفتوحة، و{len(orders)} أوامر للجلسة القادمة</span></div></div></section>
 <section class=panel><h2>كل قاعدة خضعت لاختبار على بيانات لم تُضبط عليها</h2>
-<p class=note>متوسط عائد الصفقة بعد العمولة والانزلاق. الفترة: آخر 30% من التاريخ، حتى 24 ديسمبر 2026.</p><div>{bars(verdicts) if verdicts else ""}</div></section>
+<p class=note>متوسط عائد الصفقة بعد العمولة والانزلاق، بوقف خسارة 3% من سعر الدخول. الفترة: آخر 30% من التاريخ، حتى 24 ديسمبر 2026.</p><div>{bars(verdicts) if verdicts else ""}</div></section>
 <section><h2>موجز القائد</h2><ul>{"".join(f"<li>{e(b)}" for b in brief)}</ul></section>
 <section class=panel><h2>المراكز والأوامر</h2><p class=note>الرئيسي يتداول القواعد الناجحة فقط. المراقبة تجرّب القواعد التي لم تنجح على جلسات جديدة، ولا تُحسب نتيجتها للرئيسي.</p>
 {table(["الحساب", "السهم", "القاعدة", "الدخول", "الوقف", "الآن"], positions, "لا توجد مراكز مفتوحة.")}

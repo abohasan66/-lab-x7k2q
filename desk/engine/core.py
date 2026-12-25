@@ -9,7 +9,8 @@ import pandas as pd
 
 from desk.risk import risk_wall
 
-STRATEGIES = ("trend", "reversion", "breakout", "leaders", "pullback")
+# القواعد العاملة. النسخ الأولى بوقف حسب التذبذب باقية في السجل فقط
+STRATEGIES = ("trend_s3", "reversion_s3", "breakout_s3", "leaders_s3", "pullback_s3")
 
 
 def strategy(sid):
@@ -37,7 +38,7 @@ def exit_price(pos, o, h, l):
 
 
 def levels(open_, atr, params):
-    stop = open_ - params["stop_atr"] * atr
+    stop = open_ * (1 - params["stop_pct"]) if "stop_pct" in params else open_ - params["stop_atr"] * atr
     target = open_ + params["target_r"] * (open_ - stop) if params["target_r"] else None
     return stop, target
 

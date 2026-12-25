@@ -130,7 +130,7 @@ def run():
     with open(TUNED, encoding="utf-8") as f:
         params_of = {k: v["params"] for k, v in json.load(f)["chosen"].items()}
     win = [s for s in winners() if s in params_of]
-    groups = {"main": win, "watch": [s for s in params_of if s not in win]}
+    groups = {"main": win, "watch": [s for s in core.STRATEGIES if s in params_of and s not in win]}
     days = complete_days(market, frames, closed_days())
     if os.path.exists(STATE):
         with open(STATE, encoding="utf-8") as f:

@@ -41,6 +41,7 @@ def build():
     names, start = data.names(), load_limits()["start_cash"]
     state = json.loads(read_text(STATE))
     verdicts = json.loads(read_text(os.path.join(REPORTS, "verdicts.json")) or "{}")
+    verdicts = {s: verdicts[s] for s in core.STRATEGIES if s in verdicts}
     brief = [x.lstrip("- ").strip() for x in read_text(os.path.join(REPORTS, "brief.md")).splitlines() if x.strip()]
     main, watch, win = state["main"], state["watch"], winners()
     head = re.search(r"<head>.*?</head>", read_text(os.path.join(data.ROOT, "template.html")), re.S).group(0)
@@ -72,7 +73,7 @@ def build():
 <h2 class="sub">موجز الفريق</h2><div class="panel say"><ul>{"".join(f"<li>{e(b)}</li>" for b in brief)}</ul></div>
 <h2 class="sub">الأسهم التي يملكها الفريق وهميًا</h2><div class="panel">{rows(open_pos, "لا يملك أي سهم الآن.")}</div>
 <h2 class="sub">آخر العمليات الوهمية</h2><div class="panel">{rows(trades, "لم ينفذ أي عملية بعد.")}</div>
-<h2 class="sub">الطرق التي اختبرها الفريق</h2><p class="lead">الرقم هو متوسط ربح الصفقة أو خسارتها بعد العمولة، على أسعار سابقة لم تُضبط عليها الطريقة.</p>
+<h2 class="sub">الطرق التي اختبرها الفريق</h2><p class="lead">الرقم هو متوسط ربح الصفقة أو خسارتها بعد العمولة، على أسعار سابقة لم تُضبط عليها الطريقة، بوقف خسارة 3% من سعر الدخول.</p>
 <div class="panel">{rows(tests, "لا توجد اختبارات بعد.")}</div>
 <div class="foot">الأرقام وهمية وللتعلم، وليست توصية ولا نصيحة استثمارية. حُدِّث <bdi>{now:%Y-%m-%d %H:%M}</bdi> بتوقيت الرياض.</div></main>
 <script>if(self!==top)document.documentElement.classList.add('framed')</script></body></html>"""

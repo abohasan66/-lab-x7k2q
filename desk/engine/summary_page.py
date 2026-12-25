@@ -19,7 +19,9 @@ from desk.engine.paper_engine import REPORTS, winners
 from desk.risk.risk_wall import load_limits
 
 OUT = os.path.join(REPORTS, "summary.html")
-STOP_ATR = 2      # وقف تقريبي: ضعفا متوسط الحركة اليومية
+STOP = 0.03       # وقف الخسارة من سعر الدخول، كما طلب صاحب المشروع
+# البنوك خارج دراسة المقاصد: «ما عدا البنوك التي لها هيئاتها الشرعية الخاصة»
+BANKS = {"1010", "1020", "1030", "1050", "1060", "1080", "1120", "1140", "1150", "1180"}
 
 
 def num(x, digits=2):
@@ -30,6 +32,7 @@ def facts(scanned=()):
     """آخر قراءة لكل سهم له بيانات في الموقع."""
     pure = data.names()
     labels = {**dict(config.WATCHLIST), **pure}
+    views = opinions()
     out = {}
     for path in sorted(glob.glob(os.path.join(data.DATA, "[0-9][0-9][0-9][0-9].csv"))):
         code = os.path.basename(path)[:4]
@@ -38,11 +41,18 @@ def facts(scanned=()):
             continue
         i = data.indicators(d).iloc[-1]
         prev = d.iloc[-21:-1]
-        out[code] = {"n": labels[code], "pure": code in pure, "scan": code in scanned, "day": str(d.index[-1].date()), "px": num(i.Close),
+        out[code] = {"n": labels[code], "pure": code in pure, "scan": code in scanned,
+                     "view": "بنك" if code in BANKS else views.get(code, "غير مذكور"), "day": str(d.index[-1].date()), "px": num(i.Close),
                      "chg": num(i.Close / d.Close.iloc[-2] - 1, 4), "chg20": num(i.Close / d.Close.iloc[-21] - 1, 4),
                      "s50": num(i.SMA50), "s200": num(i.SMA200), "lo": num(prev.Low.min()), "hi": num(prev.High.max()),
-                     "stop": num(i.Close - STOP_ATR * i.ATR), "val": num(i.AVGVAL / 1e6, 1)}
+                     "stop": num(i.Close * (1 - STOP)), "val": num(i.AVGVAL / 1e6, 1)}
     return out
+
+
+def opinions():
+    """رأي مركز المقاصد كما ورد في تقريره (القوائم المالية لعام 2025)."""
+    path = os.path.join(data.ROOT, "maqased_2025.csv")
+    return dict(pd.read_csv(path, dtype=str)[["code", "class"]].values)
 
 
 def rule_signals(frames, chosen, last):
@@ -116,20 +126,23 @@ function trend(s){
 function card(c){
   const s=S[c],m=my[c],a=el('div','panel'),h=el('div','hd'),t=el('div');
   t.append(el('h3','',s.n+' '+c));t.append(el('span','tag '+trend(s)[1],trend(s)[0]));
-  if(!s.pure){t.append(' ');t.append(el('span','tag mid','ليس في القائمة النقية المحفوظة'))}
+  t.append(' ',el('span','tag '+(s.view==='نقية'?'ok':s.view==='غير متوافقة'?'bad':'mid'),s.view));
   const r=el('button','rm','إزالة');r.onclick=()=>{delete my[c];save();draw()};h.append(t,r);a.append(h);
   a.append(el('p','','آخر إغلاق '+f(s.px)+' ('+p(s.chg)+')، وفي 20 جلسة '+p(s.chg20)+'.'+(s.day<D.day?' آخر تداول له '+s.day+'.':'')));
   a.append(el('p','',s.px<s.lo?'تنبيه: أغلق تحت أدنى سعر في 20 جلسة ('+f(s.lo)+').':s.px>s.hi?'أغلق فوق أعلى سعر في 20 جلسة ('+f(s.hi)+').':'يتحرك بين '+f(s.lo)+' و'+f(s.hi)+' منذ 20 جلسة.'));
+  const note={'بنك':'لا تشمل دراسة المقاصد البنوك، لأن لها هيئاتها الشرعية الخاصة. راجع هيئة البنك نفسه.','مختلطة':'تصنفه دراسة المقاصد لعام 2025 شركة مختلطة، وليست نقية.','غير متوافقة':'تصنفه دراسة المقاصد لعام 2025 شركة غير متوافقة.','قطاع عام':'تضعه دراسة المقاصد في قسم خاص بشركات القطاع العام، وتجيز تداوله مع التطهير احتياطًا.','غير مذكور':'لم يُذكر في دراسة المقاصد لعام 2025.'}[s.view];
+  if(note)a.append(el('p','',note));
   const sig=D.signals[c]||[],j=D.journal[c]||[];
-  a.append(el('p','',!s.scan?'قواعد الفريق لا تفحص هذا السهم'+(s.pure?'.':' لأنه خارج القائمة النقية.'):sig.length?'القواعد: '+sig.map(x=>D.rules[x].n+' تعطي إشارة دخول'+(D.rules[x].win?'':' (قاعدة لم تنجح في الاختبار)')).join('، ')+'.':'القواعد: لا إشارة دخول عليه اليوم.'));
+  a.append(el('p','',!s.scan?'قواعد الفريق لا تفحص هذا السهم'+(s.pure?'.':' لأنها تعمل على القائمة النقية فقط.'):sig.length?'القواعد: '+sig.map(x=>D.rules[x].n+' تعطي إشارة دخول'+(D.rules[x].win?'':' (قاعدة لم تنجح في الاختبار)')).join('، ')+'.':'القواعد: لا إشارة دخول عليه اليوم.'));
   if(j.length)a.append(el('p','','الموقع: عليه '+(j.length===1?'إشارة قائمة':j.length+' إشارات قائمة')+' في السجل الحي، بسعر دخول '+f(j[0].t)+' ووقف '+f(j[0].s)+'.'));
   const g=el('div','two');
   for(const[k,x]of[['q','عدد أسهمك (اختياري)'],['b','سعر شرائك (اختياري)']]){
     const l=el('label','',x),i=el('input','srch');i.type='number';i.inputMode='decimal';i.min=0;i.step='any';i.id=k+c;i.value=m[k]??'';
     i.oninput=()=>{const v=parseFloat(i.value);if(v>0)m[k]=v;else delete m[k];save();pl()};l.append(i);g.append(l)}
   a.append(g);const o=el('p');a.append(o);
-  function pl(){if(!(m.q&&m.b)){o.textContent='';return}
-    const w=m.q*(s.px-m.b);o.textContent=(w>=0?'ربحك الآن ':'خسارتك الآن ')+f(Math.abs(w),0)+' ريال ('+p(s.px/m.b-1)+') قبل العمولة.'}
+  function pl(){o.textContent='';if(!m.b)return;const st=m.b*(1-D.stop);
+    o.textContent='وقف 3% من سعر شرائك: '+f(st)+(s.px<=st?'. آخر إغلاق تحته.':'. آخر إغلاق فوقه.');
+    if(!m.q)return;const w=m.q*(s.px-m.b);o.textContent+=' '+(w>=0?'ربحك الآن ':'خسارتك الآن ')+f(Math.abs(w),0)+' ريال ('+p(s.px/m.b-1)+') قبل العمولة.'}
   pl();return a}
 function draw(){
   const b=$('mine');b.replaceChildren();const k=Object.keys(my).filter(c=>S[c]);
@@ -164,10 +177,10 @@ function calc(){
   const cost=n*s.px*(1+fee),at=x=>cost-n*x*(1-fee),risk=at(s.stop);
   o.append(el('p','big2',f(n,0)+' سهم بسعر '+f(s.px)));
   o.append(el('p','','التكلفة مع العمولة التقديرية: '+f(cost,0)+' ريال.'));
-  o.append(el('p','','إذا بعت عند وقف خسارة تقريبي '+f(s.stop)+'، تخسر نحو '+f(risk,0)+' ريال ('+p(-risk/cost)+').'));
+  o.append(el('p','','إذا بعت عند وقف خسارة 3%، أي بسعر '+f(s.stop)+'، تخسر مع العمولة نحو '+f(risk,0)+' ريال ('+p(-risk/cost)+').'));
   o.append(el('p','','إذا هبط السهم 30% دون أن تبيع، تخسر نحو '+f(at(s.px*.7),0)+' ريال.'));
-  o.append(el('small','','الوقف لا يعمل وحده: ضعه أمرًا لدى الوسيط. وقد يُنفذ البيع بسعر أقل إذا افتتح السهم على هبوط.'));
-  if(!s.pure)o.append(el('p','','تنبيه: هذا السهم ليس في القائمة النقية المحفوظة في الموقع.'))}
+  o.append(el('small','','الوقف لا يعمل وحده: ضعه أمرًا لدى الوسيط. وقد تخسر أكثر من 3% إذا افتتح السهم على هبوط: حدث هذا في 8% من صفقات الوقف في اختبارنا، وأسوؤها نحو 11%.'));
+  if(!s.pure)o.append(el('p','','رأي دراسة المقاصد في هذا السهم: '+(s.view==='بنك'?'البنوك خارج الدراسة، ولها هيئاتها الشرعية الخاصة':s.view)+'.'))}
 // رابط شخصي مثل summary.html#add=2200,2222 يضيف الأسهم في هذا المتصفح، ولا يصل ما بعد # إلى الخادم
 function fromLink(){const m=location.hash.match(/^#add=([\d,]+)$/);if(!m)return;
   m[1].split(',').forEach(c=>{if(S[c])my[c]=my[c]||{}});save();history.replaceState(null,'',location.pathname)}
@@ -180,6 +193,7 @@ def build():
     frames, market = data.load()
     limits, win, stocks = load_limits(), winners(), facts(frames)
     chosen = json.loads(read_text(os.path.join(REPORTS, "tuned.json")))["chosen"]
+    chosen = {s: chosen[s] for s in core.STRATEGIES if s in chosen}
     last = market.index[-1]
     signals = rule_signals(frames, chosen, last)
     new = candidates(signals, win, stocks, limits)
@@ -187,7 +201,7 @@ def build():
     mood = market.LABEL.iloc[-1]
     broad = sum(d.Close.iloc[-1] > d.SMA50.iloc[-1] for d in frames.values()) / len(frames)
     if new:
-        fresh = "".join(f'<p><b>{e(stocks[c]["n"])}</b> <bdi>{c}</bdi>: إغلاق {stocks[c]["px"]:.2f}، ووقف تقريبي {stocks[c]["stop"]:.2f}. '
+        fresh = "".join(f'<p><b>{e(stocks[c]["n"])}</b> <bdi>{c}</bdi>: إغلاق {stocks[c]["px"]:.2f}، ووقف 3% عند {stocks[c]["stop"]:.2f}. '
                         f'إشارة من: {e("، ".join(core.strategy(s).NAME for s in signals[c] if s in win))}.</p>' for c in new)
     else:
         why = "لم تنجح أي قاعدة في الاختبار بعد" if not win else "لم تعطِ القواعد الناجحة إشارة دخول اليوم"
@@ -195,7 +209,7 @@ def build():
     lab = f"<p>مؤشرات الموقع: {site[0]} معتمدة من {site[1]}.</p>" if site else ""
     payload = json.dumps({"day": str(last.date()), "stocks": stocks, "signals": signals, "journal": journal(),
                           "rules": {s: {"n": core.strategy(s).NAME, "win": s in win} for s in chosen},
-                          "watch": [c for c, _ in config.WATCHLIST], "fee": limits["fee_per_side"]},
+                          "watch": [c for c, _ in config.WATCHLIST], "fee": limits["fee_per_side"], "stop": STOP},
                          ensure_ascii=False).replace("<", "\\u003c")
     head = re.search(r"<head>.*?</head>", read_text(os.path.join(data.ROOT, "template.html")), re.S).group(0)
     head = re.sub(r"<title>.*?</title>", "<title>ملخصي | مختبر الأسهم</title>", head).replace("</head>", CSS + "</head>")
@@ -213,10 +227,10 @@ def build():
 <form id="add"><input class="srch" id="code" list="list" placeholder="اسم السهم أو رمزه" aria-label="اسم السهم أو رمزه" autocomplete="off"><button class="dbtn">أضف السهم</button></form>
 <datalist id="list"></datalist><p id="msg" role="status"></p><div class="chips2" id="quick"></div><div id="mine"></div>
 <h2 class="sub">سهم جديد يستحق الدخول</h2>
-<p class="lead">يظهر هنا فقط سهم من القائمة النقية المحفوظة في الموقع (المقاصد 2024)، سائل، وأعطته قاعدة ناجحة إشارة دخول.</p>
+<p class="lead">يظهر هنا فقط سهم من القائمة النقية المحفوظة في الموقع (دراسة المقاصد، القوائم المالية لعام 2025)، سائل، وأعطته قاعدة ناجحة إشارة دخول.</p>
 <div class="panel">{fresh}</div>
 <h2 class="sub">القائمة العامة</h2>
-<p class="lead">كل أسهم القائمة النقية المحفوظة في الموقع، الأقوى اتجاهًا ثم الأكثر سيولة أولًا. الاتجاه يصف السعر فقط: صاعد يعني فوق متوسطي 50 و200 يوم، وليس توصية بالشراء.</p>
+<p class="lead">أسهم القائمة النقية المحفوظة في الموقع، ومعها أرامكو من قسم القطاع العام. الأقوى اتجاهًا ثم الأكثر سيولة أولًا. الاتجاه يصف السعر فقط: صاعد يعني فوق متوسطي 50 و200 يوم، وليس توصية بالشراء.</p>
 <input class="srch" id="gq2" type="search" placeholder="ابحث في القائمة" aria-label="ابحث في القائمة">
 <div class="chips2" id="kinds"><button type="button" data-k="all" aria-pressed="true">الكل</button><button type="button" data-k="ok" aria-pressed="false">صاعد</button><button type="button" data-k="mid" aria-pressed="false">مختلط</button><button type="button" data-k="bad" aria-pressed="false">هابط</button><button type="button" data-k="sig" aria-pressed="false">عليه إشارة</button></div>
 <p class="lead" id="cnt" role="status"></p><div class="panel" id="all"></div>
