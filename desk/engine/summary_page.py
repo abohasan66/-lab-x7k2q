@@ -26,7 +26,7 @@ def num(x, digits=2):
     return round(float(x), digits) if x is not None and math.isfinite(x) else None
 
 
-def facts():
+def facts(scanned=()):
     """آخر قراءة لكل سهم له بيانات في الموقع."""
     pure = data.names()
     labels = {**dict(config.WATCHLIST), **pure}
@@ -38,7 +38,7 @@ def facts():
             continue
         i = data.indicators(d).iloc[-1]
         prev = d.iloc[-21:-1]
-        out[code] = {"n": labels[code], "pure": code in pure, "day": str(d.index[-1].date()), "px": num(i.Close),
+        out[code] = {"n": labels[code], "pure": code in pure, "scan": code in scanned, "day": str(d.index[-1].date()), "px": num(i.Close),
                      "chg": num(i.Close / d.Close.iloc[-2] - 1, 4), "chg20": num(i.Close / d.Close.iloc[-21] - 1, 4),
                      "s50": num(i.SMA50), "s200": num(i.SMA200), "lo": num(prev.Low.min()), "hi": num(prev.High.max()),
                      "stop": num(i.Close - STOP_ATR * i.ATR), "val": num(i.AVGVAL / 1e6, 1)}
@@ -91,6 +91,9 @@ body{padding-bottom:24px}.framed .top{display:none}
 .two label{font-size:14px;color:var(--t2)}.two input,.two select{width:100%;margin:4px 0 0;font-size:16px;min-height:44px}
 .rm{background:none;border:0;color:var(--neg);font:inherit;font-size:14px;min-height:44px;padding:0 6px}
 .chips2{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.chips2 button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:#fff;color:var(--t1)}
+.chips2 button[aria-pressed=true]{background:#e3efff;color:#0d3d80;border-color:#0d3d80}
+#all{max-height:70vh;overflow-y:auto}.li{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.li:first-child{border:0}.px2{text-align:left;line-height:1.4}.pls{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:20px;color:#0d3d80}.pls:disabled{color:var(--pos);background:#dcf5e3}
 .big2{font-size:24px;font-weight:700}
 </style>"""
 
@@ -118,7 +121,7 @@ function card(c){
   a.append(el('p','','آخر إغلاق '+f(s.px)+' ('+p(s.chg)+')، وفي 20 جلسة '+p(s.chg20)+'.'+(s.day<D.day?' آخر تداول له '+s.day+'.':'')));
   a.append(el('p','',s.px<s.lo?'تنبيه: أغلق تحت أدنى سعر في 20 جلسة ('+f(s.lo)+').':s.px>s.hi?'أغلق فوق أعلى سعر في 20 جلسة ('+f(s.hi)+').':'يتحرك بين '+f(s.lo)+' و'+f(s.hi)+' منذ 20 جلسة.'));
   const sig=D.signals[c]||[],j=D.journal[c]||[];
-  a.append(el('p','',!s.pure?'قواعد الفريق لا تفحص هذا السهم لأنه خارج القائمة النقية.':sig.length?'القواعد: '+sig.map(x=>D.rules[x].n+' تعطي إشارة دخول'+(D.rules[x].win?'':' (قاعدة لم تنجح في الاختبار)')).join('، ')+'.':'القواعد: لا إشارة دخول عليه اليوم.'));
+  a.append(el('p','',!s.scan?'قواعد الفريق لا تفحص هذا السهم'+(s.pure?'.':' لأنه خارج القائمة النقية.'):sig.length?'القواعد: '+sig.map(x=>D.rules[x].n+' تعطي إشارة دخول'+(D.rules[x].win?'':' (قاعدة لم تنجح في الاختبار)')).join('، ')+'.':'القواعد: لا إشارة دخول عليه اليوم.'));
   if(j.length)a.append(el('p','','الموقع: عليه '+(j.length===1?'إشارة قائمة':j.length+' إشارات قائمة')+' في السجل الحي، بسعر دخول '+f(j[0].t)+' ووقف '+f(j[0].s)+'.'));
   const g=el('div','two');
   for(const[k,x]of[['q','عدد أسهمك (اختياري)'],['b','سعر شرائك (اختياري)']]){
@@ -132,11 +135,27 @@ function draw(){
   const b=$('mine');b.replaceChildren();const k=Object.keys(my).filter(c=>S[c]);
   if(!k.length)b.append(el('p','','لم تضف أي سهم بعد. اختر من الأزرار أو اكتب الاسم أو الرمز.'));
   k.forEach(c=>b.append(card(c)));
-  const q=$('quick');q.replaceChildren();D.watch.filter(c=>S[c]&&!my[c]).forEach(c=>{const x=el('button','','+ '+S[c].n);x.type='button';x.onclick=()=>{my[c]={};save();draw()};q.append(x)})}
+  const q=$('quick');q.replaceChildren();D.watch.filter(c=>S[c]&&!my[c]).forEach(c=>{const x=el('button','','+ '+S[c].n);x.type='button';x.onclick=()=>{my[c]={};save();draw()};q.append(x)});all()}
 $('add').onsubmit=e=>{e.preventDefault();const c=find($('code').value);
   if(!c){$('msg').textContent='لم أجد هذا السهم. جرّب الرمز من أربعة أرقام.';return}
   $('msg').textContent='';$('code').value='';my[c]=my[c]||{};save();draw()};
 for(const c in S){const o=el('option');o.value=S[c].n+' '+c;$('list').append(o)}
+let kind='all';
+const order={ok:0,mid:1,bad:2};
+function all(){
+  const q=$('gq2').value.trim(),b=$('all');b.replaceChildren();
+  const k=Object.keys(S).filter(c=>S[c].pure&&(!q||(S[c].n+' '+c).includes(q))&&(kind==='all'||(kind==='sig'?D.signals[c]:trend(S[c])[1]===kind)))
+    .sort((x,y)=>order[trend(S[x])[1]]-order[trend(S[y])[1]]||(S[y].val||0)-(S[x].val||0));
+  $('cnt').textContent=f(k.length,0)+' سهم';
+  k.forEach(c=>{const s=S[c],r=el('div','li'),l=el('div'),z=el('div','px2'),a=el('button','pls',my[c]?'✓':'+');
+    l.append(el('b','',s.n),' ',el('small','',c),el('br'),el('span','tag '+trend(s)[1],trend(s)[0]));
+    (D.signals[c]||[]).forEach(x=>l.append(' ',el('span','tag '+(D.rules[x].win?'ok':'mid'),'دخول: '+D.rules[x].n+(D.rules[x].win?'':' (لم تنجح)'))));
+    z.append(el('b','',f(s.px)),el('br'),el('small',s.chg>0?'pos':s.chg<0?'neg':'',p(s.chg)));
+    a.type='button';a.setAttribute('aria-label',(my[c]?'موجود في أسهمي: ':'أضف إلى أسهمي: ')+s.n);a.disabled=!!my[c];
+    a.onclick=()=>{my[c]={};save();draw()};r.append(l,z,a);b.append(r)});
+  if(!k.length)b.append(el('p','',kind==='sig'?'لا توجد إشارة دخول من أي قاعدة في آخر جلسة.':'لا توجد نتائج.'))}
+$('gq2').oninput=all;
+document.querySelectorAll('#kinds button').forEach(b=>b.onclick=()=>{kind=b.dataset.k;document.querySelectorAll('#kinds button').forEach(x=>x.setAttribute('aria-pressed',x===b));all()});
 function calc(){
   const c=find($('cs').value),a=parseFloat($('ca').value),o=$('cout');o.replaceChildren();
   if(!c||!(a>0)){o.append(el('p','','اختر السهم والمبلغ ليظهر الحساب.'));return}
@@ -159,7 +178,7 @@ $('cs').oninput=$('ca').oninput=calc;fromLink();draw();calc()}
 
 def build():
     frames, market = data.load()
-    limits, win, stocks = load_limits(), winners(), facts()
+    limits, win, stocks = load_limits(), winners(), facts(frames)
     chosen = json.loads(read_text(os.path.join(REPORTS, "tuned.json")))["chosen"]
     last = market.index[-1]
     signals = rule_signals(frames, chosen, last)
@@ -196,6 +215,11 @@ def build():
 <h2 class="sub">سهم جديد يستحق الدخول</h2>
 <p class="lead">يظهر هنا فقط سهم من القائمة النقية المحفوظة في الموقع (المقاصد 2024)، سائل، وأعطته قاعدة ناجحة إشارة دخول.</p>
 <div class="panel">{fresh}</div>
+<h2 class="sub">القائمة العامة</h2>
+<p class="lead">كل أسهم القائمة النقية المحفوظة في الموقع، الأقوى اتجاهًا ثم الأكثر سيولة أولًا. الاتجاه يصف السعر فقط: صاعد يعني فوق متوسطي 50 و200 يوم، وليس توصية بالشراء.</p>
+<input class="srch" id="gq2" type="search" placeholder="ابحث في القائمة" aria-label="ابحث في القائمة">
+<div class="chips2" id="kinds"><button type="button" data-k="all" aria-pressed="true">الكل</button><button type="button" data-k="ok" aria-pressed="false">صاعد</button><button type="button" data-k="mid" aria-pressed="false">مختلط</button><button type="button" data-k="bad" aria-pressed="false">هابط</button><button type="button" data-k="sig" aria-pressed="false">عليه إشارة</button></div>
+<p class="lead" id="cnt" role="status"></p><div class="panel" id="all"></div>
 <h2 class="sub">لو اشتريت بمبلغ محدد</h2><div class="panel"><div class="two">
 <label>السهم<input class="srch" id="cs" list="list" value="2200" autocomplete="off"></label>
 <label>المبلغ بالريال<input class="srch" id="ca" type="number" inputmode="decimal" min="0" value="5000"></label></div><div id="cout" aria-live="polite"></div></div>
