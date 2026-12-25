@@ -79,6 +79,24 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .btn.main{background:var(--navy);color:#fff;border-color:var(--navy)}
 .btn.danger{background:var(--neg);color:#fff;border-color:var(--neg)}
 
+/* خارج الحسبان */
+.extra{margin-top:20px}
+.extra header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.extra h2{font-size:19px;font-weight:600}
+.extra header .num,.extra li .num{color:var(--neg);font-weight:700}
+.extra .list{padding:10px 14px}
+.extra .new{display:flex;gap:8px}
+.extra .new input{height:46px;border:1px solid var(--line);border-radius:10px;background:var(--card2);min-width:0;padding:0 10px}
+.extra .new #ex-a{width:92px;flex:none;direction:ltr;text-align:center;font-weight:600}
+.extra .new #ex-n{flex:1}
+.extra .new .btn{flex:none;padding:0 16px;min-height:46px}
+.extra ul{list-style:none}
+.extra li{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);font-size:16.5px}
+.extra li:first-child{margin-top:10px}
+.extra li span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.extra li small{color:var(--t3);font-size:14px;margin-right:6px}
+.extra li button{width:34px;height:44px;flex:none;border:0;background:none;color:var(--neg);font-size:22px;line-height:1;margin-left:-8px}
+
 /* المدخرات */
 .pots{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
 .pots .two{display:grid;grid-template-columns:1fr 1fr}
@@ -162,6 +180,13 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
         <ul id="mv-log"></ul>
       </div>
     </div>
+    <section class="extra">
+      <header><h2>خارج الحسبان</h2><span class="num" id="ex-t">0</span></header>
+      <div class="list">
+        <div class="new"><input id="ex-a" inputmode="decimal" autocomplete="off" placeholder="المبلغ" aria-label="مبلغ خارج الحسبان"><input id="ex-n" autocomplete="off" maxlength="40" placeholder="على ماذا؟ (اختياري)" aria-label="وصف المصروف"><button class="btn main" id="ex-y">سجّل</button></div>
+        <ul id="ex-l"></ul>
+      </div>
+    </section>
     <div id="groups"></div>
     <div class="tools">
       <p>الفائض هو ما بقي من المبالغ المخططة بعد المصروف الفعلي. والأسبوع الرابع يشمل الأيام حتى آخر الشهر.</p>
@@ -202,8 +227,8 @@ const fresh=()=>({salary:0,
 
 /* يكمّل البيانات المحفوظة قبل إضافة الأسابيع: w مصروف كل أسبوع من الأربعة */
 const upgrade=d=>{GROUPS.forEach(([g])=>{d[g].forEach(i=>{if(!Array.isArray(i.w))i.w=[0,0,0,0]});d[g]=d[g].filter(i=>!blank(i))});
-  /* save وemer رصيدان، log حركاتهما، months عدد الشهور المنتهية، hand ما أضيف يدويًا هذا الشهر */
-  return Object.assign(d,{save:d.save||0,emer:d.emer||0,months:d.months||0,hand:d.hand||0,log:d.log||[]})};
+  /* save وemer رصيدان، log حركاتهما، extra مصروفات خارج الحسبان لهذا الشهر، months عدد الشهور المنتهية، hand ما أضيف يدويًا هذا الشهر */
+  return Object.assign(d,{save:d.save||0,emer:d.emer||0,months:d.months||0,hand:d.hand||0,log:d.log||[],extra:d.extra||[]})};
 /* بند بلا اسم ولا مبالغ: يُحذف عند الفتح، ولا يُضاف بند جديد ما دام موجودًا */
 const blank=i=>!i.n.trim()&&!i.a&&!i.w.some(v=>v);
 const round=v=>Math.round(v*100)/100, spent=i=>round(i.w.reduce((s,v)=>s+v,0));
@@ -288,7 +313,7 @@ async function press(c){
   if(c){b.textContent=c==='del'?'⌫':c;if(c==='del')b.setAttribute('aria-label','مسح');b.onclick=()=>press(c)}
   $('pad').append(b)});
 addEventListener('keydown',e=>{if($('lock').hidden)return;if(/^\d$/.test(e.key))press(e.key);else if(e.key==='Backspace')press('del')});
-async function lock(){if(!D)return;$('ask').hidden=$('close').hidden=true;pot=null;C=null;$('mv-log').replaceChildren();const p=chain;D=null;key=null;$('groups').replaceChildren();$('salary').value='';$('toast').hidden=true;undo=null;await p;lockScreen('open')}
+async function lock(){if(!D)return;$('ask').hidden=$('close').hidden=true;pot=null;C=null;$('mv-log').replaceChildren();$('ex-l').replaceChildren();$('ex-a').value=$('ex-n').value='';const p=chain;D=null;key=null;$('groups').replaceChildren();$('salary').value='';$('toast').hidden=true;undo=null;await p;lockScreen('open')}
 
 /* ===== الصفحة ===== */
 function show(){$('lock').hidden=true;$('app').hidden=false;render();scrollTo(0,0)}
@@ -300,7 +325,7 @@ function amount(i,read,write){
   i.onkeydown=e=>{if(e.key==='Enter')i.blur()};
 }
 function render(){
-  rows=[];pots();
+  rows=[];pots();extras();
   amount($('salary'),()=>D.salary,v=>D.salary=v);
   $('groups').replaceChildren(...GROUPS.map(([g,title])=>{
     const s=document.createElement('section');s.className='group';
@@ -345,7 +370,7 @@ function row(g,it){
 }
 function totals(){
   const sum=g=>D[g].reduce((s,i)=>s+i.a,0);
-  const out=Math.round(GROUPS.reduce((s,[g])=>s+sum(g),0)*100)/100, left=Math.round((D.salary-out)*100)/100;
+  const out=Math.round(GROUPS.reduce((s,[g])=>s+sum(g),0)*100)/100, xt=extraSum(), left=round(D.salary-out-xt);
   const real=g=>round(D[g].reduce((s,i)=>s+spent(i),0)), act=round(GROUPS.reduce((s,[g])=>s+real(g),0)), over=round(out-act);
   GROUPS.forEach(([g])=>{$('t-'+g).textContent=fmt(sum(g));$('r-'+g).textContent=fmt(real(g))});
   rows.forEach(o=>o.update());
@@ -353,10 +378,30 @@ function totals(){
   $('left').classList.toggle('over',left<0);
   $('lf-l').textContent=left<0?'المصروفات زادت على الراتب بـ':'الباقي من الراتب';
   $('lf-v').textContent=fmt(Math.abs(left));
-  const pc=D.salary?out/D.salary*100:0;
-  $('lf-b').style.width=Math.min(100,out&&!D.salary?100:pc)+'%';
-  $('lf-s').textContent=!D.salary?'اكتب راتبك فوق، ثم المصروفات تحت.':`المخطط ${fmt(out)} من ${fmt(D.salary)} ريال (${Math.round(pc)}%)`;
+  const pc=D.salary?(out+xt)/D.salary*100:0;
+  $('lf-b').style.width=Math.min(100,out+xt&&!D.salary?100:pc)+'%';
+  $('lf-s').textContent=!D.salary?'اكتب راتبك فوق، ثم المصروفات تحت.':`المخطط ${fmt(out)}${xt?` + خارج الحسبان ${fmt(xt)}`:` من ${fmt(D.salary)} ريال`} (${Math.round(pc)}%)`;
 }
+
+/* ===== خارج الحسبان: مصروف بلا مبلغ مخطط، يُخصم من الباقي مباشرة ===== */
+const extraSum=()=>round(D.extra.reduce((s,e)=>s+e.a,0));
+let ex=0;
+function extras(){
+  ex=0;amount($('ex-a'),()=>ex,v=>ex=v);$('ex-n').value='';
+  $('ex-a').onkeydown=$('ex-n').onkeydown=e=>{if(e.key==='Enter')$('ex-y').click()};
+  $('ex-t').textContent=fmt(-extraSum()||0);
+  $('ex-l').replaceChildren(...D.extra.map(e=>{
+    const li=document.createElement('li'),n=document.createElement('span'),d=document.createElement('small'),a=document.createElement('span'),x=document.createElement('button');
+    d.textContent=e.d.split('-').slice(1).reverse().join('/');n.append(e.n||'مصروف',d);a.className='num';a.textContent=fmt(-e.a);
+    x.textContent='×';x.setAttribute('aria-label',`حذف ${e.n||'مصروف'} ${fmt(e.a)}`);
+    x.onclick=()=>{const i=D.extra.indexOf(e);D.extra.splice(i,1);extras();totals();save();
+      toast(`حُذف ${e.n||'المصروف'}`,'تراجع',()=>{D.extra.splice(i,0,e);extras();totals();save()})};
+    li.append(n,a,x);return li}));
+}
+$('ex-y').onclick=()=>{
+  if(!ex){toast('اكتب المبلغ أولًا.');return $('ex-a').focus()}
+  D.extra.unshift({n:$('ex-n').value.trim(),a:ex,d:today()});document.activeElement.blur();extras();totals();save();
+};
 
 /* ===== الادخار والطوارئ ===== */
 const POTS={save:'الادخار',emer:'الطوارئ'};
@@ -389,7 +434,7 @@ const saving=i=>/[اإ]دخار|توفير/.test(i.n);
 let C=null;
 function closeCalc(){
   const items=GROUPS.flatMap(([g])=>D[g]), sum=(l,f)=>round(l.reduce((s,i)=>s+f(i),0)), rest=items.filter(i=>!saving(i));
-  const skipped=rest.filter(i=>i.a&&!spent(i)), used=sum(rest,i=>spent(i)||(C.paid?i.a:0)), left=round(D.salary-used), free=Math.max(0,left);
+  const skipped=rest.filter(i=>i.a&&!spent(i)), used=round(sum(rest,i=>spent(i)||(C.paid?i.a:0))+extraSum()), left=round(D.salary-used), free=Math.max(0,left);
   const kept=Math.min(free,sum(items.filter(saving),i=>spent(i)||i.a));
   C.left=free;C.save=D.months?free:kept;C.emer=round(free-C.save);
   $('cl-s').textContent=fmt(D.salary);$('cl-x').textContent=fmt(used);$('cl-r').textContent=fmt(left);
@@ -404,7 +449,7 @@ function closeFields(){
 }
 function closeWarn(){
   const t=round(C.save+C.emer),over=t>C.left;$('cl-w').classList.toggle('warn',over);
-  $('cl-w').textContent=over?`المجموع ${fmt(t)} أكثر من الباقي معك.`:'سيُصفّر المصروف الفعلي، ويبقى الراتب والمخطط كما هما.';
+  $('cl-w').textContent=over?`المجموع ${fmt(t)} أكثر من الباقي معك.`:'سيُصفّر المصروف الفعلي وخارج الحسبان، ويبقى الراتب والمخطط كما هما.';
 }
 $('month').onclick=()=>{C={paid:false};$('cl-p').checked=false;closeCalc();$('close').hidden=false;$('cl-n').focus()};
 $('cl-p').onchange=()=>{C.paid=$('cl-p').checked;closeCalc()};
@@ -414,7 +459,7 @@ $('cl-y').onclick=()=>{
   if(!D||$('close').hidden)return;
   const old=JSON.stringify(D);$('close').hidden=true;
   Object.keys(POTS).forEach(p=>{if(C[p])post(p,C[p],true)});
-  GROUPS.forEach(([g])=>D[g].forEach(i=>i.w=[0,0,0,0]));D.months++;D.hand=0;
+  GROUPS.forEach(([g])=>D[g].forEach(i=>i.w=[0,0,0,0]));D.months++;D.hand=0;D.extra=[];
   render();save();scrollTo(0,0);
   toast('بدأ شهر جديد.','تراجع',()=>{D=JSON.parse(old);render();save()},15000);
 };
@@ -444,7 +489,8 @@ function clean(o){
   const num=v=>typeof v==='number'&&isFinite(v)&&v>=0?Math.min(v,1e9):0;
   const list=l=>{if(!Array.isArray(l))throw 0;return l.slice(0,200).map(i=>({n:String(i.n??'').slice(0,40),a:num(i.a),w:[0,1,2,3].map(k=>num(Array.isArray(i.w)?i.w[k]:0))}))};
   const x=o.data, log=(Array.isArray(x.log)?x.log:[]).slice(0,300).filter(e=>e&&(e.p==='save'||e.p==='emer')&&isFinite(e.a)).map(e=>({d:String(e.d).slice(0,10),p:e.p,a:+e.a,m:e.m?1:0}));
-  return{salary:num(x.salary),fixed:list(x.fixed),semi:list(x.semi),save:num(x.save),emer:num(x.emer),months:num(x.months),hand:num(x.hand),log};
+  return{salary:num(x.salary),fixed:list(x.fixed),semi:list(x.semi),save:num(x.save),emer:num(x.emer),months:num(x.months),hand:num(x.hand),log,
+    extra:(Array.isArray(x.extra)?x.extra:[]).slice(0,300).map(e=>({n:String(e.n??'').slice(0,40),a:num(e.a),d:String(e.d??'').slice(0,10)}))};
 }
 $('restore').onclick=$('lk-restore').onclick=()=>$('file').click();
 $('file').onchange=async e=>{
