@@ -28,6 +28,40 @@ def e(x):
     return html.escape(str(x))
 
 
+def saved_closes(name):
+    """إغلاقات رسمية محفوظة في data/ (تشمل مزاد الإغلاق، بخلاف آخر شمعة 5 دقائق)."""
+    p = os.path.join(BASE, "data", name + ".csv")
+    if not os.path.exists(p):
+        return None
+    x = pd.read_csv(p, index_col=0, parse_dates=True)["Close"].dropna().sort_index()
+    return x if len(x) else None
+
+
+def close_before(closes, day, prev_day):
+    """إغلاق الجلسة السابقة لـ day، أو None إن لم يصل ملفنا إلى prev_day. لا نعوّضه بشمعة 5 دقائق."""
+    if closes is None:
+        return None
+    x = closes[closes.index < pd.Timestamp(day)]
+    if x.empty or x.index[-1] < pd.Timestamp(prev_day) or x.iloc[-1] <= 0:
+        return None
+    return float(x.iloc[-1])
+
+
+def day_quote(code, d, now):
+    """(آخر سعر، إغلاق الجلسة السابقة) ليوم آخر شمعة. بعد انتهاء الجلسة يُؤخذ الإغلاق الرسمي إن كان محفوظاً."""
+    days = d.index.normalize()
+    day = days[-1]
+    before = days[days < day]
+    if len(before) == 0:
+        return float(d["Close"].iloc[-1]), None
+    closes = saved_closes(code)
+    px = float(d["Close"].iloc[-1])
+    done = day.date() < now.date() or now.hour * 60 + now.minute >= 15 * 60 + 20
+    if done and closes is not None and day in closes.index:
+        px = float(closes.loc[day])
+    return px, close_before(closes, day, before[-1])
+
+
 def yahoo_tasi(now):
     """بديل بلا حصة: تاسي من ياهو (شموع 5 دقائق ثم اليومي)."""
     try:
@@ -44,9 +78,10 @@ def yahoo_tasi(now):
         prev = h["Close"][days < lastd]
         if prev.empty:
             return None
-        v, pv = float(h["Close"].iloc[-1]), float(prev.iloc[-1])
+        v = float(h["Close"].iloc[-1])
+        pv = close_before(saved_closes("tasi_sahmk"), lastd, days[days < lastd].iloc[-1])
         live = lastd == now.date() and 10 <= now.hour < 15
-        return {"value": v, "chg": (v / pv - 1) * 100, "pts": v - pv, "date": str(lastd),
+        return {"value": v, "chg": (v / pv - 1) * 100 if pv else None, "pts": v - pv if pv else None, "date": str(lastd),
                 "label": ("أثناء الجلسة · ياهو" if live else "إغلاق آخر جلسة · ياهو")}
     except Exception as ex:
         print("  ! تاسي من ياهو:", str(ex)[:80])
@@ -56,6 +91,14 @@ def yahoo_tasi(now):
 def write_market(f5, names, uni_codes, mine, outdir, now):
     """يكتب market_frag.html: تاسي من «سهمك» (طلب واحد) + أعلى الأسهم محسوبة من شموع 5 دقائق (بلا حصة)."""
     import lab
+    frag_path = os.path.join(outdir, "market_frag.html")
+    last_bar = max((d.index[-1] for d in f5.values() if not d.empty), default=None)
+    tasi = saved_closes("tasi_sahmk")
+    if last_bar is not None and tasi is not None and pd.Timestamp(last_bar).normalize() in tasi.index:
+        # إغلاق هذه الجلسة الرسمي محفوظ، والصفحة الرئيسية تعرضه: ملف فارغ يبقيها كما هي
+        open(frag_path, "w", encoding="utf-8").write("")
+        print("market_frag: فارغ، الإغلاق الرسمي في الصفحة الرئيسية")
+        return
     sk = lab.sahmk_tasi() if (now.minute // 5) % 2 == 0 else None     # «سهمك» كل 10 دقائق فقط لحفظ الحصة
     if sk:
         sk["label"] = "أثناء الجلسة · متأخر 15 دقيقة"
@@ -72,8 +115,8 @@ def write_market(f5, names, uni_codes, mine, outdir, now):
             t, pv = d[ix == day], d[ix < day]
             if t.empty or pv.empty:
                 continue
-            pdc = float(pv["Close"].iloc[-1]); px = float(t["Close"].iloc[-1])
-            if pdc <= 0:
+            px, pdc = day_quote(c, d, now)
+            if pdc is None:
                 continue
             rows.append({"symbol": c, "name": names[c], "price": px, "change_percent": (px / pdc - 1) * 100,
                          "volume": float(t["Volume"].sum()), "value": float((t["Close"] * t["Volume"]).sum())})
@@ -97,7 +140,7 @@ def write_market(f5, names, uni_codes, mine, outdir, now):
     except Exception:
         pass
     frag = lab.movers_html(mv or None, sk, mkt, uni_codes, mine, asof=now.strftime("%H:%M"), src="أسهمنا (قائمتك + المقاصد)")
-    open(os.path.join(outdir, "market_frag.html"), "w", encoding="utf-8").write(frag or "")
+    open(frag_path, "w", encoding="utf-8").write(frag or "")
     print("market_frag:", len(frag or ""), "حرفاً")
 
 
@@ -152,6 +195,9 @@ def main():
   <div class="tg"><small>هدف تقريبي</small><b>{x["px"] + 1.5 * atr:.2f}</b></div></div>
   <footer>صفقة وهمية بتأخر 15 دقيقة · الخروج بالوقف أو الهدف أو إغلاق الجلسة{" · حجم " + format(x["rvol"], ".1f") + "×" if x["rvol"] else ""}</footer>
 </article>'''
+        for r_ in snap["rows"]:
+            px_, pdc_ = day_quote(r_["code"], f5[r_["code"]], now)
+            r_["px"], r_["chg"] = px_, (px_ / pdc_ - 1) * 100 if pdc_ else None
         body = f'<div class="tmr {"ok" if good else "mut"}"><small>{e(state)}</small><b>{len(good)} إشارة قائمة الآن</b>' \
                f'<span>آخر شمعة <bdi>{e(asof)}</bdi> · الأسعار متأخرة نحو 10 إلى 15 دقيقة. التنفيذ والسعر اللحظي في تطبيق سهم.</span>' \
                f'<em>{len(rest)} إشارة ظهرت اليوم وانتهت شروطها (تبقى مسجّلة بوقت ظهورها)</em></div>'
