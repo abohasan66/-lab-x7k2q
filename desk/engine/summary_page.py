@@ -90,6 +90,19 @@ def journal():
     return out
 
 
+def paper(stocks):
+    """سطر نصيحة المستشار، ورابط منصة التداول الوهمي."""
+    book = json.loads(read_text(os.path.join(REPORTS, "advice.json")) or "{}")
+    r = next((x for x in book.get("rows", []) if x["kind"] == "next" and x["status"] == "pending"), None)
+    say = "لا توجد نصيحة جديدة للجلسة القادمة."
+    if r and r["code"] in stocks:
+        past = book["past"]["next"]
+        say = (f'نصيحة الجلسة القادمة: <b>{e(stocks[r["code"]]["n"])}</b>، وعليه {len(r["methods"])} من الإشارات. '
+               f'هذا الاختيار نجح سابقًا {past["win"] / past["n"]:.0%} فقط، فجرّبه وهميًا.')
+    return f"""<h2 class="sub">التداول الوهمي</h2><div class="panel"><p>{say}</p>
+<a class="livelink" href="trade.html" target="_top">افتح منصة التداول الوهمي</a></div>"""
+
+
 CSS = """<style>
 body{padding-bottom:24px}.framed .top{display:none}
 .sm p{font-size:17px;line-height:1.8;margin:6px 0}.sm h3{margin:0 0 4px;font-size:20px}
@@ -221,6 +234,7 @@ def build():
 <div class="panel"><h3>الخلاصة</h3>
 <p>السوق: <b>{e(mood)}</b>. {broad:.0%} من الأسهم النقية فوق متوسط 50 يومًا.</p>
 <p>قواعد الفريق: {len(win)} ناجحة من {len(chosen)}.</p>{lab}</div>
+{paper(stocks)}
 <h2 class="sub">أسهمي</h2>
 <p class="lead">تبقى قائمتك وكمياتك في هذا الجهاز فقط، ولا يراها أحد من زوار الموقع.</p>
 <p id="warn" class="lead" hidden>المتصفح يمنع الحفظ، فستختفي القائمة عند إغلاق الصفحة.</p>

@@ -1,0 +1,79 @@
+{
+ "day": "2026-12-24",
+ "rows": [
+  {
+   "kind": "next",
+   "day": "2026-12-24",
+   "code": "4130",
+   "time": "",
+   "methods": [
+    "site:breakout",
+    "site:pullback",
+    "site:macd",
+    "site:obv",
+    "site:pullrs",
+    "site:rs"
+   ],
+   "status": "pending"
+  }
+ ],
+ "signals": {
+  "4130": [
+   "site:breakout",
+   "site:pullback",
+   "site:macd",
+   "site:obv",
+   "site:pullrs",
+   "site:rs"
+  ],
+  "4003": [
+   "site:macd",
+   "site:turtle",
+   "site:rs"
+  ],
+  "3007": [
+   "site:pullback",
+   "site:macd",
+   "site:pullrs"
+  ],
+  "2222": [
+   "site:elder"
+  ],
+  "7203": [
+   "site:rsi2"
+  ],
+  "4250": [
+   "site:rsi2"
+  ],
+  "8150": [
+   "site:holygrail"
+  ],
+  "2110": [
+   "site:elder"
+  ]
+ },
+ "past": {
+  "next": {
+   "n": 1115,
+   "win": 464,
+   "mean": -0.007707509647761181
+  },
+  "live": {
+   "n": 66,
+   "win": 24,
+   "mean": -0.011316756901702031
+  }
+ },
+ "past_from": "2022-03-24",
+ "live_from": "2026-09-17",
+ "cost": 0.00556,
+ "score": {
+  "n": 0,
+  "win": 0,
+  "mean": null
+ },
+ "cash": 100000,
+ "size": 30000,
+ "eq": [],
+ "breakeven": 0.5926666666666667
+}

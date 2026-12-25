@@ -10,7 +10,7 @@ import pandas as pd
 from desk.risk import risk_wall
 
 # القواعد العاملة. النسخ الأولى بوقف حسب التذبذب باقية في السجل فقط
-STRATEGIES = ("trend_s3", "reversion_s3", "breakout_s3", "leaders_s3", "pullback_s3")
+STRATEGIES = ("trend_s3", "reversion_s3", "breakout_s3", "leaders_s3", "pullback_s3", "dip_s3")
 
 
 def strategy(sid):
