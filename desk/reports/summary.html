@@ -394,5 +394,9 @@ function calc(){
   o.append(el('p','','إذا هبط السهم 30% دون أن تبيع، تخسر نحو '+f(at(s.px*.7),0)+' ريال.'));
   o.append(el('small','','الوقف لا يعمل وحده: ضعه أمرًا لدى الوسيط. وقد يُنفذ البيع بسعر أقل إذا افتتح السهم على هبوط.'));
   if(!s.pure)o.append(el('p','','تنبيه: هذا السهم ليس في القائمة النقية المحفوظة في الموقع.'))}
-$('cs').oninput=$('ca').oninput=calc;draw();calc()}
+// رابط شخصي مثل summary.html#add=2200,2222 يضيف الأسهم في هذا المتصفح، ولا يصل ما بعد # إلى الخادم
+function fromLink(){const m=location.hash.match(/^#add=([\d,]+)$/);if(!m)return;
+  m[1].split(',').forEach(c=>{if(S[c])my[c]=my[c]||{}});save();history.replaceState(null,'',location.pathname)}
+addEventListener('hashchange',()=>{fromLink();draw()});
+$('cs').oninput=$('ca').oninput=calc;fromLink();draw();calc()}
 </script></body></html>
