@@ -199,3 +199,12 @@ def test_late_candle_hits_stop(frames, tmp_path, monkeypatch):
     pos = {"code": "2222", "last_day": str(d.index[-3].date()), "last": 1.0, "stop": 1e9, "leave": None}
     pe.check_late_candles({"positions": [pos], "last_date": str(d.index[-1].date())}, frames, "watch")
     assert pos["leave"]
+
+
+def test_new_stock_needs_pure_liquid_and_winning_rule():
+    from desk.engine.summary_page import candidates
+    stocks = {"1": {"pure": True, "val": 10}, "2": {"pure": False, "val": 10}, "3": {"pure": True, "val": 1}}
+    sig = {c: [["good", "دخول"]] for c in stocks}
+    assert candidates(sig, ["good"], stocks, LIMITS) == ["1"]
+    assert candidates(sig, [], stocks, LIMITS) == []
+    assert candidates({"1": [["good", "خروج"]]}, ["good"], stocks, LIMITS) == []

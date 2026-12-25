@@ -1,0 +1,206 @@
+"""خانة «ملخصي» في موقع الأسهم: desk/reports/summary.html
+
+الموقع عام، فالصفحة تحمل حقائق كل الأسهم، وأسهم المستخدم وكمياته تبقى في متصفح جهازه فقط.
+"""
+import glob
+import json
+import math
+import os
+import re
+from html import escape as e
+
+import pandas as pd
+
+import config
+from desk import data
+from desk.engine import core
+from desk.engine.dashboard import read_text
+from desk.engine.paper_engine import REPORTS, winners
+from desk.risk.risk_wall import load_limits
+
+OUT = os.path.join(REPORTS, "summary.html")
+STOP_ATR = 2      # وقف تقريبي: ضعفا متوسط الحركة اليومية
+
+
+def num(x, digits=2):
+    return round(float(x), digits) if x is not None and math.isfinite(x) else None
+
+
+def facts():
+    """آخر قراءة لكل سهم له بيانات في الموقع."""
+    pure = data.names()
+    labels = {**dict(config.WATCHLIST), **pure}
+    out = {}
+    for path in sorted(glob.glob(os.path.join(data.DATA, "[0-9][0-9][0-9][0-9].csv"))):
+        code = os.path.basename(path)[:4]
+        d = pd.read_csv(path, index_col=0, parse_dates=True).sort_index().dropna()
+        if code not in labels or len(d) < 21:
+            continue
+        i = data.indicators(d).iloc[-1]
+        prev = d.iloc[-21:-1]
+        out[code] = {"n": labels[code], "pure": code in pure, "day": str(d.index[-1].date()), "px": num(i.Close),
+                     "chg": num(i.Close / d.Close.iloc[-2] - 1, 4), "chg20": num(i.Close / d.Close.iloc[-21] - 1, 4),
+                     "s50": num(i.SMA50), "s200": num(i.SMA200), "lo": num(prev.Low.min()), "hi": num(prev.High.max()),
+                     "stop": num(i.Close - STOP_ATR * i.ATR), "val": num(i.AVGVAL / 1e6, 1)}
+    return out
+
+
+def rule_signals(frames, chosen, last):
+    """إشارة كل قاعدة على كل سهم في آخر جلسة: دخول أو خروج."""
+    out = {}
+    for sid, saved in chosen.items():
+        for code, s in core.signals(frames, sid, saved["params"]).items():
+            if s.index[-1] == last and (s.entry.iloc[-1] or s.exit.iloc[-1]):
+                out.setdefault(code, []).append([sid, "دخول" if s.entry.iloc[-1] else "خروج"])
+    return out
+
+
+def candidates(signals, win, stocks, limits):
+    """سهم جديد يظهر فقط إذا كان نقيًا وسائلًا وأعطته قاعدة ناجحة إشارة دخول."""
+    return sorted(c for c, items in signals.items()
+                  if c in stocks and stocks[c]["pure"] and (stocks[c]["val"] or 0) * 1e6 >= limits["min_avg_value"]
+                  and any(sid in win and kind == "دخول" for sid, kind in items))
+
+
+def site_verdict():
+    """عدد مؤشرات الموقع المعتمدة كما تظهر في صفحته الرئيسية."""
+    m = re.search(r"مؤشرات معتمدة</small><b>(\d+)<span[^>]*>\s*/\s*(\d+)",
+                  read_text(os.path.join(data.ROOT, "site", "index.html")))
+    return (int(m[1]), int(m[2])) if m else None
+
+
+def journal():
+    """إشارات الموقع التي ما زالت معلّقة أو مفتوحة."""
+    out = {}
+    path = os.path.join(data.ROOT, "journal.csv")
+    if os.path.exists(path):
+        j = pd.read_csv(path, dtype={"code": str}, encoding="utf-8-sig")
+        for r in j[j.status.isin(["pending", "open"])].itertuples():
+            out.setdefault(r.code, []).append({"d": str(r.signal_date), "t": num(r.trigger), "s": num(r.stop)})
+    return out
+
+
+CSS = """<style>
+body{padding-bottom:24px}.framed .top{display:none}
+.sm p{font-size:17px;line-height:1.8;margin:6px 0}.sm h3{margin:0 0 4px;font-size:20px}
+.sm .panel{margin-bottom:14px}.sm small{color:var(--t2);font-size:14px}
+.tag{display:inline-block;border-radius:99px;padding:3px 12px;font-size:14px;font-weight:600;background:var(--card2)}
+.tag.bad{background:#fde4e4;color:#9b1c1c}.tag.ok{background:#dcf5e3;color:#0b5d22}.tag.mid{background:#fff3d6;color:#7a4b00}
+.hd{display:flex;justify-content:space-between;align-items:start;gap:10px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:10px 0}
+.two label{font-size:14px;color:var(--t2)}.two input,.two select{width:100%;margin:4px 0 0;font-size:16px;min-height:44px}
+.rm{background:none;border:0;color:var(--neg);font:inherit;font-size:14px;min-height:44px;padding:0 6px}
+.chips2{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.chips2 button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:#fff;color:var(--t1)}
+.big2{font-size:24px;font-weight:700}
+</style>"""
+
+SCRIPT = r"""
+if(self!==top)document.documentElement.classList.add('framed');
+{
+const D=JSON.parse(document.getElementById('d').textContent),S=D.stocks,KEY='my_summary_v1',$=i=>document.getElementById(i);
+const el=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!=null)n.textContent=x;return n};
+const f=(x,d=2)=>x==null?'—':'\u2068'+x.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})+'\u2069';
+const p=x=>x==null?'—':'\u2066'+(x>0?'+':'')+(x*100).toFixed(1)+'%\u2069';
+let my={};try{my=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(my))}catch(e){$('warn').hidden=false}};
+const find=t=>{t=t.trim();if(S[t])return t;const m=t.match(/\d{4}/);if(m&&S[m[0]])return m[0];
+  const k=Object.keys(S).filter(c=>S[c].n===t);return k.length===1?k[0]:null};
+function trend(s){
+  if(s.s50==null||s.s200==null)return['بيانات قصيرة','mid'];
+  if(s.px>s.s50&&s.px>s.s200)return['اتجاه صاعد','ok'];
+  if(s.px<s.s50&&s.px<s.s200)return['اتجاه هابط','bad'];
+  return['اتجاه مختلط','mid']}
+function card(c){
+  const s=S[c],m=my[c],a=el('div','panel'),h=el('div','hd'),t=el('div');
+  t.append(el('h3','',s.n+' '+c));t.append(el('span','tag '+trend(s)[1],trend(s)[0]));
+  if(!s.pure){t.append(' ');t.append(el('span','tag mid','ليس في القائمة النقية المحفوظة'))}
+  const r=el('button','rm','إزالة');r.onclick=()=>{delete my[c];save();draw()};h.append(t,r);a.append(h);
+  a.append(el('p','','آخر إغلاق '+f(s.px)+' ('+p(s.chg)+')، وفي 20 جلسة '+p(s.chg20)+'.'+(s.day<D.day?' آخر تداول له '+s.day+'.':'')));
+  a.append(el('p','',s.px<s.lo?'تنبيه: أغلق تحت أدنى سعر في 20 جلسة ('+f(s.lo)+').':s.px>s.hi?'أغلق فوق أعلى سعر في 20 جلسة ('+f(s.hi)+').':'يتحرك بين '+f(s.lo)+' و'+f(s.hi)+' منذ 20 جلسة.'));
+  const sig=D.signals[c]||[],j=D.journal[c]||[];
+  a.append(el('p','',!s.pure?'قواعد الفريق لا تفحص هذا السهم لأنه خارج القائمة النقية.':sig.length?'القواعد: '+sig.map(x=>D.rules[x[0]].n+' تعطي إشارة '+x[1]+(D.rules[x[0]].win?'':' (قاعدة لم تنجح في الاختبار)')).join('، ')+'.':'القواعد: لا إشارة عليه اليوم.'));
+  if(j.length)a.append(el('p','','الموقع: عليه '+(j.length===1?'إشارة قائمة':j.length+' إشارات قائمة')+' في السجل الحي، بسعر دخول '+f(j[0].t)+' ووقف '+f(j[0].s)+'.'));
+  const g=el('div','two');
+  for(const[k,x]of[['q','عدد أسهمك (اختياري)'],['b','سعر شرائك (اختياري)']]){
+    const l=el('label','',x),i=el('input','srch');i.type='number';i.inputMode='decimal';i.min=0;i.step='any';i.id=k+c;i.value=m[k]??'';
+    i.oninput=()=>{const v=parseFloat(i.value);if(v>0)m[k]=v;else delete m[k];save();pl()};l.append(i);g.append(l)}
+  a.append(g);const o=el('p');a.append(o);
+  function pl(){if(!(m.q&&m.b)){o.textContent='';return}
+    const w=m.q*(s.px-m.b);o.textContent=(w>=0?'ربحك الآن ':'خسارتك الآن ')+f(Math.abs(w),0)+' ريال ('+p(s.px/m.b-1)+') قبل العمولة.'}
+  pl();return a}
+function draw(){
+  const b=$('mine');b.replaceChildren();const k=Object.keys(my).filter(c=>S[c]);
+  if(!k.length)b.append(el('p','','لم تضف أي سهم بعد. اختر من الأزرار أو اكتب الاسم أو الرمز.'));
+  k.forEach(c=>b.append(card(c)));
+  const q=$('quick');q.replaceChildren();D.watch.filter(c=>S[c]&&!my[c]).forEach(c=>{const x=el('button','','+ '+S[c].n);x.type='button';x.onclick=()=>{my[c]={};save();draw()};q.append(x)})}
+$('add').onsubmit=e=>{e.preventDefault();const c=find($('code').value);
+  if(!c){$('msg').textContent='لم أجد هذا السهم. جرّب الرمز من أربعة أرقام.';return}
+  $('msg').textContent='';$('code').value='';my[c]=my[c]||{};save();draw()};
+for(const c in S){const o=el('option');o.value=S[c].n+' '+c;$('list').append(o)}
+function calc(){
+  const c=find($('cs').value),a=parseFloat($('ca').value),o=$('cout');o.replaceChildren();
+  if(!c||!(a>0)){o.append(el('p','','اختر السهم والمبلغ ليظهر الحساب.'));return}
+  const s=S[c],fee=D.fee,n=Math.floor(a/(s.px*(1+fee)));
+  if(n<1){o.append(el('p','','المبلغ أقل من سعر سهم واحد.'));return}
+  const cost=n*s.px*(1+fee),at=x=>cost-n*x*(1-fee),risk=at(s.stop);
+  o.append(el('p','big2',f(n,0)+' سهم بسعر '+f(s.px)));
+  o.append(el('p','','التكلفة مع العمولة التقديرية: '+f(cost,0)+' ريال.'));
+  o.append(el('p','','إذا بعت عند وقف خسارة تقريبي '+f(s.stop)+'، تخسر نحو '+f(risk,0)+' ريال ('+p(-risk/cost)+').'));
+  o.append(el('p','','إذا هبط السهم 30% دون أن تبيع، تخسر نحو '+f(at(s.px*.7),0)+' ريال.'));
+  o.append(el('small','','الوقف لا يعمل وحده: ضعه أمرًا لدى الوسيط. وقد يُنفذ البيع بسعر أقل إذا افتتح السهم على هبوط.'));
+  if(!s.pure)o.append(el('p','','تنبيه: هذا السهم ليس في القائمة النقية المحفوظة في الموقع.'))}
+$('cs').oninput=$('ca').oninput=calc;draw();calc()}
+"""
+
+
+def build():
+    frames, market = data.load()
+    limits, win, stocks = load_limits(), winners(), facts()
+    chosen = json.loads(read_text(os.path.join(REPORTS, "tuned.json")))["chosen"]
+    last = market.index[-1]
+    signals = rule_signals(frames, chosen, last)
+    new = candidates(signals, win, stocks, limits)
+    site = site_verdict()
+    mood = market.LABEL.iloc[-1]
+    broad = sum(d.Close.iloc[-1] > d.SMA50.iloc[-1] for d in frames.values()) / len(frames)
+    if new:
+        fresh = "".join(f'<p><b>{e(stocks[c]["n"])}</b> <bdi>{c}</bdi>: إغلاق {stocks[c]["px"]:.2f}، ووقف تقريبي {stocks[c]["stop"]:.2f}. '
+                        f'إشارة من: {e("، ".join(core.strategy(s).NAME for s, k in signals[c] if s in win and k == "دخول"))}.</p>' for c in new)
+    else:
+        why = "لم تنجح أي قاعدة في الاختبار بعد" if not win else "لم تعطِ القواعد الناجحة إشارة دخول اليوم"
+        fresh = f'<p><b>لا يوجد سهم جديد يستحق الدخول اليوم.</b></p><p>السبب: {why}. حين يتغير ذلك يظهر السهم هنا.</p>'
+    lab = f"<p>مؤشرات الموقع: {site[0]} معتمدة من {site[1]}.</p>" if site else ""
+    payload = json.dumps({"day": str(last.date()), "stocks": stocks, "signals": signals, "journal": journal(),
+                          "rules": {s: {"n": core.strategy(s).NAME, "win": s in win} for s in chosen},
+                          "watch": [c for c, _ in config.WATCHLIST], "fee": limits["fee_per_side"]},
+                         ensure_ascii=False).replace("<", "\\u003c")
+    head = re.search(r"<head>.*?</head>", read_text(os.path.join(data.ROOT, "template.html")), re.S).group(0)
+    head = re.sub(r"<title>.*?</title>", "<title>ملخصي | مختبر الأسهم</title>", head).replace("</head>", CSS + "</head>")
+    page = f"""<!doctype html><html lang="ar" dir="rtl">{head}<body>
+<div class="top"><div class="wrap"><div class="brand"><div><h1>ملخصي <span>◆</span></h1></div>
+<div class="asof">أسعار إغلاق<b><bdi>{last.date()}</bdi></b></div></div>
+<a class="livelink" href="index.html" target="_top">← المختبر الكامل</a></div></div>
+<main class="wrap sm" style="padding-top:16px">
+<div class="panel"><h3>الخلاصة</h3>
+<p>السوق: <b>{e(mood)}</b>. {broad:.0%} من الأسهم النقية فوق متوسط 50 يومًا.</p>
+<p>قواعد الفريق: {len(win)} ناجحة من {len(chosen)}.</p>{lab}</div>
+<h2 class="sub">أسهمي</h2>
+<p class="lead">تبقى قائمتك وكمياتك في هذا الجهاز فقط، ولا يراها أحد من زوار الموقع.</p>
+<p id="warn" class="lead" hidden>المتصفح يمنع الحفظ، فستختفي القائمة عند إغلاق الصفحة.</p>
+<form id="add"><input class="srch" id="code" list="list" placeholder="اسم السهم أو رمزه" aria-label="اسم السهم أو رمزه" autocomplete="off"><button class="dbtn">أضف السهم</button></form>
+<datalist id="list"></datalist><p id="msg" role="status"></p><div class="chips2" id="quick"></div><div id="mine"></div>
+<h2 class="sub">سهم جديد يستحق الدخول</h2>
+<p class="lead">يظهر هنا فقط سهم من القائمة النقية المحفوظة في الموقع (المقاصد 2024)، سائل، وأعطته قاعدة ناجحة إشارة دخول.</p>
+<div class="panel">{fresh}</div>
+<h2 class="sub">لو اشتريت بمبلغ محدد</h2><div class="panel"><div class="two">
+<label>السهم<input class="srch" id="cs" list="list" value="2200" autocomplete="off"></label>
+<label>المبلغ بالريال<input class="srch" id="ca" type="number" inputmode="decimal" min="0" value="5000"></label></div><div id="cout" aria-live="polite"></div></div>
+<div class="foot">معلومات من أسعار الإغلاق، وليست توصية بالشراء أو البيع. راجع القائمة النقية من مصدرها قبل الشراء.</div></main>
+<script type="application/json" id="d">{payload}</script><script>{SCRIPT}</script></body></html>"""
+    with open(OUT, "w", encoding="utf-8") as f:
+        f.write(page)
+    return OUT
+
+
+if __name__ == "__main__":
+    print(build())
