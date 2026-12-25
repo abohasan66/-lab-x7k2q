@@ -171,8 +171,8 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
     </div></div>
     <div class="pots">
       <div class="two">
-        <button id="p-save" aria-expanded="false"><small>الادخار</small><b class="num"></b></button>
-        <button id="p-emer" aria-expanded="false"><small>الطوارئ</small><b class="num"></b></button>
+        <button id="p-save" aria-expanded="false"><small>رصيد الادخار</small><b class="num"></b></button>
+        <button id="p-emer" aria-expanded="false"><small>رصيد الطوارئ</small><b class="num"></b></button>
       </div>
       <div class="move" id="move" hidden>
         <label><span id="mv-l"></span><input class="field" id="mv-a" inputmode="decimal" autocomplete="off" placeholder="0"></label>
@@ -222,11 +222,13 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 const $=id=>document.getElementById(id), KEY='budget_v1', TRY='budget_try', LAST='budget_backup';
 const GROUPS=[['fixed','المصروفات الثابتة'],['semi','المصروفات شبه الثابتة']];
 const fresh=()=>({salary:0,
-  fixed:['الشغالات','الأقساط','المدارس','الإنترنت','الادخار'].map(n=>({n,a:0})),
+  fixed:['الشغالات','الأقساط','المدارس','الإنترنت','ادخار هذا الشهر'].map(n=>({n,a:0})),
   semi:['مصروف المنزل','الجوال','الكهرباء والماء','البنزين'].map(n=>({n,a:0}))});
 
 /* يكمّل البيانات المحفوظة قبل إضافة الأسابيع: w مصروف كل أسبوع من الأربعة */
 const upgrade=d=>{GROUPS.forEach(([g])=>{d[g].forEach(i=>{if(!Array.isArray(i.w))i.w=[0,0,0,0]});d[g]=d[g].filter(i=>!blank(i))});
+  /* مرة واحدة: الاسم القديم لبند الادخار كان يلتبس برصيد الادخار، ولا يُمس اسم كتبه المستخدم */
+  if(!d.named){GROUPS.forEach(([g])=>d[g].forEach(i=>{if(i.n.trim()==='الادخار')i.n='ادخار هذا الشهر'}));d.named=1}
   /* save وemer رصيدان، log حركاتهما، extra مصروفات خارج الحسبان لهذا الشهر، months عدد الشهور المنتهية، hand ما أضيف يدويًا هذا الشهر */
   return Object.assign(d,{save:d.save||0,emer:d.emer||0,months:d.months||0,hand:d.hand||0,log:d.log||[],extra:d.extra||[]})};
 /* بند بلا اسم ولا مبالغ: يُحذف عند الفتح، ولا يُضاف بند جديد ما دام موجودًا */
@@ -489,14 +491,14 @@ function clean(o){
   const num=v=>typeof v==='number'&&isFinite(v)&&v>=0?Math.min(v,1e9):0;
   const list=l=>{if(!Array.isArray(l))throw 0;return l.slice(0,200).map(i=>({n:String(i.n??'').slice(0,40),a:num(i.a),w:[0,1,2,3].map(k=>num(Array.isArray(i.w)?i.w[k]:0))}))};
   const x=o.data, log=(Array.isArray(x.log)?x.log:[]).slice(0,300).filter(e=>e&&(e.p==='save'||e.p==='emer')&&isFinite(e.a)).map(e=>({d:String(e.d).slice(0,10),p:e.p,a:+e.a,m:e.m?1:0}));
-  return{salary:num(x.salary),fixed:list(x.fixed),semi:list(x.semi),save:num(x.save),emer:num(x.emer),months:num(x.months),hand:num(x.hand),log,
+  return{salary:num(x.salary),fixed:list(x.fixed),semi:list(x.semi),save:num(x.save),emer:num(x.emer),months:num(x.months),hand:num(x.hand),named:x.named?1:0,log,
     extra:(Array.isArray(x.extra)?x.extra:[]).slice(0,300).map(e=>({n:String(e.n??'').slice(0,40),a:num(e.a),d:String(e.d??'').slice(0,10)}))};
 }
 $('restore').onclick=$('lk-restore').onclick=()=>$('file').click();
 $('file').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   let d;try{d=clean(JSON.parse(await f.text()))}catch(x){return toast('هذا الملف ليس نسخة احتياطية من ميزانيتي.')}
-  if(D)ask('ستحل النسخة محل الأرقام الحالية. هل تكمل؟','استرجاع',()=>{if(!D)return;D=d;render();save();toast('تم الاسترجاع.')});
+  if(D)ask('ستحل النسخة محل الأرقام الحالية. هل تكمل؟','استرجاع',()=>{if(!D)return;D=upgrade(d);render();save();toast('تم الاسترجاع.')});
   else if(!get(KEY)){pending=d;lockScreen('new','النسخة جاهزة. اختر رمزًا سريًا لفتحها.')}
   else toast('افتح الصفحة بالرمز أولًا، ثم استرجع النسخة.');
 };
