@@ -33,6 +33,8 @@
   const cancel = (s, id) => { s.ord = s.ord.filter(o => o.id !== id); };
 
   function buy(s, o, px, day, idx) {
+    // توصية الإغلاق تُلغى إذا افتتح السهم خارج نطاقها
+    if ((o.min && px < o.min) || (o.max && px > o.max)) { s.note.push({ t: stamp(day, idx), code: o.code, m: 'أُلغي الشراء: افتتح عند ' + px.toFixed(2) + '، خارج نطاق التوصية.' }); return; }
     let q = o.q;
     if (q * px * (1 + FEE) > s.cash) q = Math.floor(s.cash / (px * (1 + FEE)));
     if (q < 1) { s.note.push({ t: stamp(day, idx), code: o.code, m: 'لم ينفذ الشراء: السعر أعلى من رصيدك.' }); return; }

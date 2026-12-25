@@ -236,3 +236,12 @@ def test_advice_exit_rule():
     assert (done["why"], done["exit_day"]) == ("time", "2026-01-06") and done["ret"] == pytest.approx(0.0)
     assert advice.finish(10, bars([flat, (10, 10.4, 9.6, 10)]), 0)["exit"] == pytest.approx(9.7)      # الحدان معًا: الوقف
     assert advice.finish(10, bars([flat, (10.6, 10.7, 10.5, 10.6)]), 0)["exit"] == pytest.approx(10.6)
+
+
+def test_close_advice_cancelled_outside_band():
+    from desk.engine import advice
+    for opened, status in ((10.05, "open"), (9.75, "open"), (10.2, "skipped"), (9.6, "skipped")):
+        d = pd.DataFrame([(10, 10, 10, 10), (opened,) * 4], columns=["Open", "High", "Low", "Close"],
+                         index=pd.to_datetime(["2026-12-24", "2026-12-27"]))
+        assert advice.result_next(d, "2026-12-24", 0)["status"] == status
+    assert advice.result_next(d.iloc[:1], "2026-12-24", 0)["status"] == "pending"

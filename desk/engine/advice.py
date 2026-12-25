@@ -2,7 +2,7 @@
 
     python -m desk.engine.advice
 
-next  بعد الإغلاق: السهم الذي أعطته أكثر الطرق إشارة، ويُشترى وهميًا عند افتتاح الجلسة التالية.
+next  بعد الإغلاق: السهم الذي أعطته أكثر الطرق إشارة، ويُشترى وهميًا عند افتتاح الجلسة التالية إذا كان السعر داخل النطاق.
 live  أثناء الجلسة: أول سهم اتفقت عليه ثلاث طرق لحظية، ويُشترى بعد تأخر الأسعار 15 دقيقة.
 الخروج واحد: +3% أو -3%، وإلا فإغلاق ثاني يوم بعد الشراء.
 
@@ -24,6 +24,8 @@ BOOK = os.path.join(REPORTS, "advice.csv")
 OUT = os.path.join(REPORTS, "advice.json")
 FIELDS = ["kind", "day", "code", "time", "methods"]
 START = "2026-12-24"          # أول إشارة تدخل السجل. ما قبلها اختبار على الماضي
+# نطاق الافتتاح حول سعر الإغلاق. فوقه: نتائج القفزات الأعلى من 1% كانت أسوأ. تحته: كسر السهم الوقف قبل الشراء
+BAND_LOW, BAND_HIGH = -0.03, 0.01
 CASH, SIZE = 100_000, 30_000      # رصيد المستشار الوهمي، ومبلغ كل نصيحة
 SKIP = {dt.RANDOM, "site:council"}      # المجلس يعدّ الطرق نفسها مرة ثانية
 
@@ -51,8 +53,8 @@ def result_next(d, day, cost):
     if i >= len(d):
         return {"status": "pending"}
     entry = float(d.Open.iloc[i])
-    if entry >= d.Close.iloc[i - 1] * dt.UPPER:
-        return {"status": "skipped"}
+    if not BAND_LOW <= entry / d.Close.iloc[i - 1] - 1 <= BAND_HIGH:
+        return {"status": "skipped", "opened": entry, "entry_day": str(d.index[i].date())}
     return finish(entry, d.iloc[i:i + dt.HOLD + 1], cost)
 
 
@@ -107,12 +109,12 @@ def score(results):
 
 
 def curve(rows, frames, days, cost):
-    """قيمة حساب المستشار بعد كل جلسة، بمبلغ ثابت لكل نصيحة."""
+    """قيمة حساب المستشار في أحد القسمين بعد كل جلسة، بمبلغ ثابت لكل نصيحة."""
     out = []
     for day in days:
         key, total = str(day.date()), CASH
         for r in rows:
-            if "entry_day" not in r or r["entry_day"] > key:
+            if r["status"] not in ("open", "closed") or r["entry_day"] > key:
                 continue
             if r["status"] == "closed" and r["exit_day"] <= key:
                 total += SIZE * r["ret"]
@@ -166,7 +168,8 @@ def run():
     out = {"day": str(days[-1].date()), "rows": rows, "signals": now, "past": past, "past_from": str(market.index[60].date()),
            "live_from": str(min(lives).date()) if lives else None, "cost": cost,
            "score": score(rows), "cash": CASH, "size": SIZE,
-           "eq": curve(rows, frames, [d for d in days if str(d.date()) > START], cost), "breakeven": (dt.BAND + cost) / (2 * dt.BAND)}
+           "low": BAND_LOW, "high": BAND_HIGH,
+           "eq": {k: curve([r for r in rows if r["kind"] == k], frames, [d for d in days if str(d.date()) > START], cost) for k in ("next", "live")}, "breakeven": (dt.BAND + cost) / (2 * dt.BAND)}
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
     return out

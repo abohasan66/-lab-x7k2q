@@ -40,6 +40,14 @@ t('لا شراء فوق الرصيد ولا بيع أكثر من المملوك�
   a.ok(D.place(s, buy(), 'x')); a.ok(D.place(s, buy({ side: 'sell' }), 'x')); a.ok(D.place(s, buy({ q: 1.5 }), 'x'));
   D.run(s, [day('2026-12-27', [[0, 13, 13, 13, 13]])]); a.ok(s.cash >= 0); a.equal(s.pos.X.q, Math.floor(5000 / (13 * (1 + D.FEE))));
 });
+t('توصية الإغلاق تُلغى خارج نطاق السعر وتنفذ داخله، والبيع في اليوم نفسه', () => {
+  for (const [px, n] of [[10.05, 1], [10.2, 0], [9.6, 0]]) {
+    const s = D.fresh(5000, ''); at(s, buy({ min: 9.7, max: 10.1, hold: 0 }), '2026-12-27T15:15:00');
+    D.run(s, [day('2026-12-27', [[0, 10, 10, 10, 10], [62, 10, 10, 10, 10]])]); a.equal(s.ord.length, 1);
+    D.run(s, [day('2026-12-28', [[0, px, px, px, px]])]);
+    a.equal(s.hist.length, n); a.equal(s.ord.length, 0); if (n) a.equal(s.hist[0].why, 'انتهت المدة'); else { a.equal(s.cash, 5000); a.equal(s.note.length, 1); }
+  }
+});
 t('بيع يدوي جزئي ثم كامل', () => {
   const s = D.fresh(5000, ''); at(s, buy({ hold: null }), '2026-12-27T09:00:00');
   D.run(s, [day('2026-12-27', [[0, 10, 10, 10, 10]])]);

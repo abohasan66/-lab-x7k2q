@@ -1,5 +1,5 @@
 {
-const D = JSON.parse(document.getElementById('d').textContent), S = D.stocks, KEY = 'paper_desk_v1', $ = i => document.getElementById(i);
+const D = JSON.parse(document.getElementById('d').textContent), S = D.stocks, $ = i => document.getElementById(i);
 const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
 const btn = (c, x, f) => { const b = el('button', c, x); b.type = 'button'; b.onclick = f; return b; };
 const iso = x => '\u2066' + x + '\u2069';
@@ -13,10 +13,15 @@ const wd = d => WD[new Date(d + 'T12:00Z').getUTCDay()], short = t => wd(t.slice
 const trading = t => new Date(t.slice(0, 10) + 'T12:00Z').getUTCDay() < 5, open = t => trading(t) && t.slice(11, 16) >= '10:00' && t.slice(11, 16) < '15:00';
 const name = c => S[c] ? S[c].n : c;
 
-let st, saved = true;
-try { st = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
-if (!st || st.v !== 1) st = Desk.fresh(100000, now());
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { saved = false; } };
+// قسمان بمحفظتين مستقلتين. مفتاح قسم الإغلاق هو مفتاح النسخة الأولى، فتبقى المحفظة المحفوظة كما هي
+const SEC = { close: { key: 'paper_desk_v1', kind: 'next', n: 'على الإغلاق', say: 'التوصية تصلك مساءً من سعر الإغلاق الرسمي، وتشتري عند افتتاح الجلسة التالية.' },
+  live: { key: 'paper_desk_live_v1', kind: 'live', n: 'لحظي', say: 'تجربة أثناء الجلسة بأسعار متأخرة نحو 15 دقيقة. للتجربة الوهمية فقط حتى تتوفر أسعار حية.' } };
+const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+let saved = true, sec = get('paper_desk_section') === 'live' ? 'live' : 'close';
+const book = {};
+for (const k in SEC) { try { book[k] = JSON.parse(get(SEC[k].key)); } catch (e) { } if (!book[k] || book[k].v !== 1) book[k] = Desk.fresh(k === 'live' ? book.close.start : 100000, now()); }
+let st = book[sec];
+const save = () => { book[sec] = st; try { for (const k in SEC) localStorage.setItem(SEC[k].key, JSON.stringify(book[k])); localStorage.setItem('paper_desk_section', sec); } catch (e) { saved = false; } };
 let px = { days: [], live: null, asof: null }, cache = {}, tab = 'port', filter = 'all', span = 7, sheet = null, failed = false;
 
 // ---------- الأسعار
@@ -24,14 +29,14 @@ async function load() {
   try {
     const r = await fetch('px/index.json?' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0;
     px = await r.json(); failed = false;
-    const last = px.days[px.days.length - 1], from = (st.cursor ? st.cursor.day : st.created.slice(0, 10));
+    const last = px.days[px.days.length - 1], from = Object.values(book).map(s => s.cursor ? s.cursor.day : s.created.slice(0, 10)).sort()[0];
     const need = px.days.filter(d => d >= from || d === last);
     await Promise.all(need.map(async d => {
       if (cache[d] && (cache[d].final || cache[d].tag === px.asof)) return;
       const q = await fetch('px/' + d + '.json?' + encodeURIComponent(px.asof)); if (!q.ok) throw 0;
       cache[d] = { ...await q.json(), tag: px.asof };
     }));
-    Desk.run(st, need.filter(d => d >= st.created.slice(0, 10)).map(d => cache[d])); save();
+    for (const s of Object.values(book)) Desk.run(s, need.filter(d => d >= s.created.slice(0, 10)).map(d => cache[d])); save();
   } catch (e) { failed = true; }
   draw();
 }
@@ -43,7 +48,7 @@ function quote(c) {
   const base = s.day < d.day ? s.px : s.pc, p = b[b.length - 1][4];
   return { p, ch: base ? p / base - 1 : null, day: d.day };
 }
-const equity = () => st.cash + Object.entries(st.pos).reduce((a, [c, p]) => a + p.q * quote(c).p, 0);
+const equity = (s = st) => s.cash + Object.entries(s.pos).reduce((a, [c, p]) => a + p.q * quote(c).p, 0);
 // أول لحظة تداول بعد إرسال الأمر. أمر السوق نُفذ فعلًا إذا مرت، ولو لم يصل السعر بعد
 function fillTime(t) {
   const h = t.slice(11, 16); if (trading(t) && h < '15:10') return h < '10:00' ? t.slice(0, 10) + 'T10:00:00' : t;
@@ -54,32 +59,38 @@ function when(t) {
   const h = t.slice(11, 16);
   if (trading(t) && h < '10:00') return 'ينفذ عند افتتاح جلسة اليوم.';
   if (trading(t) && h < '15:10') return 'ينفذ بسعر السوق الآن، ويظهر لك السعر بعد نحو 20 دقيقة لأن أسعارنا متأخرة.';
-  return 'السوق مغلق. ينفذ عند افتتاح جلسة ' + wd(nextDay(t)) + '.';
+  return (open(now()) ? '' : 'السوق مغلق. ') + 'ينفذ عند افتتاح جلسة ' + wd(nextDay(t)) + '.';
 }
+
+// في قسم الإغلاق يُؤجل الشراء المرسل أثناء الجلسة إلى الافتتاح التالي
+const effective = t => sec === 'close' && trading(t) && t.slice(11, 16) >= '10:00' && t.slice(11, 16) < '15:15' ? t.slice(0, 10) + 'T15:15:00' : t;
+const range = c => { const p = quote(c).p; return [Math.round(p * (1 + D.advice.low) * 100) / 100, Math.round(p * (1 + D.advice.high) * 100) / 100]; };
 
 // ---------- المستشار
 const won = m => D.methods[m] ? Math.round(D.methods[m].win * 100) : null;
 const list = m => m.map(x => D.methods[x] ? D.methods[x].n : x).join('، ');
 const pending = () => D.advice.rows.find(r => r.kind === 'next' && r.status === 'pending');
-const nextAdvice = () => { const r = pending(); return r && now() < nextDay(r.day) + 'T10:00:00' ? r : null; };
+const nextAdvice = () => { const r = sec === 'close' && pending(); return r && now() < nextDay(r.day) + 'T10:00:00' ? r : null; };
 // حالة نصائح المستشار بأسعار الجلسة الحالية، قبل أن يحدّثها التقرير المسائي
 function followed() {
   const d = lastDay();
   return D.advice.rows.map(x => {
     if (x.status === 'closed' || x.status === 'skipped' || !d || d.day <= D.advice.day) return x;
     let y = x, bars = d.s[x.code] || [];
-    if (x.status === 'pending') { if (!bars.length || d.day !== nextDay(x.day)) return x; const e = bars[0][1]; y = { ...x, status: 'open', entry: e, entry_day: d.day, stop: e * .97, target: e * 1.03 }; }
+    if (x.status === 'pending') { if (!bars.length || d.day !== nextDay(x.day)) return x; const e = bars[0][1], g = e / S[x.code].px - 1; if (S[x.code].day < d.day && (g < D.advice.low || g > D.advice.high)) return { ...x, status: 'skipped', opened: e, entry_day: d.day }; y = { ...x, status: 'open', entry: e, entry_day: d.day, stop: e * .97, target: e * 1.03 }; }
     for (const b of bars) { const px = b[3] <= y.stop ? Math.min(b[1], y.stop) : b[2] >= y.target ? Math.max(b[1], y.target) : null; if (px) return { ...y, status: 'closed', exit: px, exit_day: d.day, ret: px / y.entry - 1 - D.advice.cost }; }
     return y;
   });
 }
 function liveAdvice() {
-  if (!px.live || px.live.day !== now().slice(0, 10)) return null;
+  if (sec !== 'live' || !px.live || px.live.day !== now().slice(0, 10)) return null;
   const x = Object.entries(px.live.sig).map(([c, m]) => { const t = Object.entries(m).filter(([k]) => k !== 'ihm').sort((a, b) => a[1] < b[1] ? -1 : 1); return { c, m: t.map(y => y[0]), t: t.length >= 3 ? t[2][1] : null }; })
     .filter(y => y.t && S[y.c] && S[y.c].pure && S[y.c].val >= D.minval);
   x.sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : S[b.c].val - S[a.c].val);
   const l = x[0]; if (l) { const m = y => +y.slice(0, 2) * 60 + +y.slice(3, 5); l.late = m(now().slice(11, 16)) > m(l.t) + 90; } return l || null;
 }
+const liveSig = c => px.live && px.live.day === now().slice(0, 10) ? Object.keys(px.live.sig[c] || {}).filter(k => k !== 'ihm') : [];
+const sigs = c => sec === 'live' ? liveSig(c) : S[c].v;
 function verdict(c) {
   const p = st.pos[c], q = quote(c).p;
   if (p) { const v = Desk.levels(p);
@@ -89,6 +100,7 @@ function verdict(c) {
   const n = nextAdvice(), l = liveAdvice(), s = S[c];
   if (n && n.code === c) return ['ادخل', 'go', 'هو نصيحة الجلسة القادمة: ' + n.methods.length + ' طرق أعطت إشارة عليه.'];
   if (l && l.c === c && !l.late) return ['ادخل', 'go', 'اتفقت عليه الآن ' + l.m.length + ' طرق لحظية.'];
+  if (sec === 'live') { const m = liveSig(c); return m.length ? ['راقب', 'wait', 'عليه الآن إشارة من: ' + list(m) + '. الدخول يحتاج اتفاق ثلاث طرق.'] : ['انتظر', '', 'لا توجد إشارة لحظية عليه.']; }
   if (s.v.length) return ['راقب', 'wait', 'عليه إشارة من: ' + list(s.v) + '. نجحت سابقًا ' + Math.max(...s.v.map(won)) + ' من كل 100 على الأكثر.'];
   return ['انتظر', '', 'لا توجد إشارة دخول عليه من أي طريقة.'];
 }
@@ -112,7 +124,7 @@ function posCard(c, p) {
     const tr = el('div', 'track'), i = el('i'); i.style.left = Math.max(0, Math.min(100, (q - v.stop) / (v.target - v.stop) * 100)) + '%'; tr.append(i);
     const n = el('div', 'ends'); n.append(el('span', '', 'وقف ' + f(v.stop)), el('span', '', 'هدف ' + f(v.target))); a.append(tr, n);
   } else a.append(el('p', 'muted', 'وقف: ' + f(v.stop) + ' · هدف: ' + f(v.target)));
-  a.append(el('p', 'muted', 'اشتريته ' + short(p.t) + '. ' + (p.hold == null ? 'بلا مدة محددة.' : 'المدة: مضت ' + f(p.held, 0) + ' من ' + f(p.hold, 0) + ' جلسات بعد يوم الشراء، ثم يُباع عند الإغلاق.')));
+  a.append(el('p', 'muted', 'اشتريته ' + short(p.t) + '. ' + (p.hold == null ? 'بلا مدة محددة.' : p.hold === 0 ? 'يُباع عند إغلاق اليوم نفسه.' : 'المدة: مضت ' + f(p.held, 0) + ' من ' + f(p.hold, 0) + ' جلسات بعد يوم الشراء، ثم يُباع عند الإغلاق.')));
   const b = el('div', 'btns'); b.append(btn('b', 'عدّل الوقف والهدف', () => edit(c)), btn('b sell', 'بيع', () => ticket(c, 'sell'))); a.append(b); return a;
 }
 function port() {
@@ -121,7 +133,7 @@ function port() {
   if (!k.length) { const c = el('div', 'card'); c.append(el('p', '', 'محفظتك نقد كامل. اختر سهمًا من السوق، أو ابدأ بنصيحة المستشار.')); const b = el('div', 'btns'); b.append(btn('b', 'افتح السوق', () => go('market')), btn('b main', 'نصيحة المستشار', () => go('advice'))); c.append(b); a.append(c); }
   k.forEach(c => a.append(posCard(c, st.pos[c])));
   $('ordh').hidden = !st.ord.length;
-  st.ord.forEach(x => { const c = el('div', 'card'), h = el('div', 'hd'), t = el('div'); t.append(el('h3', '', (x.side === 'buy' ? 'شراء ' : 'بيع ') + name(x.code)), el('p', 'muted', f(x.q, 0) + ' سهم ' + (x.limit ? 'بسعر محدد ' + f(x.limit) + '، لجلسة واحدة' : 'بسعر السوق') + '. أُرسل ' + short(x.at) + '.'));
+  st.ord.forEach(x => { const c = el('div', 'card'), h = el('div', 'hd'), t = el('div'); t.append(el('h3', '', (x.side === 'buy' ? 'شراء ' : 'بيع ') + name(x.code)), el('p', 'muted', f(x.q, 0) + ' سهم ' + (x.limit ? 'بسعر محدد ' + f(x.limit) + '، لجلسة واحدة' : 'بسعر السوق') + '. أُرسل ' + short(x.sent || x.at) + '.' + (x.min ? ' يُلغى خارج ' + f(x.min) + ' إلى ' + f(x.max) + '.' : '')));
     h.append(t, btn('b', 'إلغاء', () => { if (!x.limit && now() >= fillTime(x.at)) return toast('نُفذ الأمر في السوق. ننتظر وصول السعر المتأخر فقط.'); Desk.cancel(st, x.id); save(); draw(); })); c.append(h);
     c.append(el('p', 'muted', x.limit ? 'ينفذ إذا وصل السعر إلى حدك.' : now() < fillTime(x.at) ? when(x.at) : 'نُفذ، وننتظر وصول سعر الساعة ' + iso(fillTime(x.at).slice(11, 16)) + '.')); o.append(c); });
   const n = $('notes'); n.replaceChildren(); st.note.slice(-3).reverse().forEach(x => n.append(el('p', 'muted', short(x.t) + ' · ' + name(x.code) + ': ' + x.m)));
@@ -130,14 +142,14 @@ function port() {
 // ---------- السوق
 function market() {
   const q = $('q').value.trim(), b = $('stocks'); b.replaceChildren();
-  let k = Object.keys(S).filter(c => (!q || (S[c].n + ' ' + c).includes(q)) && (filter === 'all' || filter === 'pure' && S[c].pure || filter === 'sig' && (S[c].v.length || c === (liveAdvice() || {}).c) || filter === 'up' || filter === 'down'));
+  let k = Object.keys(S).filter(c => (!q || (S[c].n + ' ' + c).includes(q)) && (filter === 'all' || filter === 'pure' && S[c].pure || filter === 'sig' && sigs(c).length || filter === 'up' || filter === 'down'));
   const ch = c => quote(c).ch || 0;
-  k.sort(filter === 'up' ? (x, y) => ch(y) - ch(x) : filter === 'down' ? (x, y) => ch(x) - ch(y) : filter === 'sig' ? (x, y) => S[y].v.length - S[x].v.length : (x, y) => S[y].val - S[x].val);
+  k.sort(filter === 'up' ? (x, y) => ch(y) - ch(x) : filter === 'down' ? (x, y) => ch(x) - ch(y) : filter === 'sig' ? (x, y) => sigs(y).length - sigs(x).length : (x, y) => S[y].val - S[x].val);
   if (filter === 'up' || filter === 'down') k = k.slice(0, 30);
   k.forEach(c => { const z = quote(c), r = btn('r', null, () => detail(c)), l = el('div'), e = el('div', 'end'); l.append(el('b', '', S[c].n), ' ', el('small', '', c)); 
-    if (S[c].v.length) l.append(el('br'), el('span', 'tag wait', S[c].v.length === 1 ? 'إشارة واحدة' : 'إشارات: ' + S[c].v.length)); else if (!S[c].pure) l.append(el('br'), el('small', '', S[c].view));
+    const m = sigs(c).length; if (m) l.append(el('br'), el('span', 'tag wait', m === 1 ? 'إشارة واحدة' : 'إشارات: ' + m)); else if (!S[c].pure) l.append(el('br'), el('small', '', S[c].view));
     e.append(el('b', 'n', f(z.p)), el('span', 'n ' + cls(z.ch), pc(z.ch))); r.append(l, e); b.append(r); });
-  if (!k.length) b.append(el('p', 'muted', 'لا توجد نتيجة. جرّب الرمز من أربعة أرقام.'));
+  if (!k.length) b.append(el('p', 'muted', filter === 'sig' ? (sec === 'live' ? 'لا توجد إشارات لحظية الآن. تظهر أثناء الجلسة.' : 'لا توجد إشارات.') : 'لا توجد نتيجة. جرّب الرمز من أربعة أرقام.'));
 }
 function show(node) { const d = $('dlg'); $('body').replaceChildren(node); if (!d.open) d.showModal(); d.scrollTop = 0; }
 const close = () => { $('dlg').close(); sheet = null; };
@@ -166,12 +178,14 @@ function ticket(c, side, src) {
   row.append(stp('+', 1), qi, stp('−', -1)); qw.append(ql, row); a.append(qw);
   const ch = el('div', 'chips'); (buy ? [.1, .25, .5, 1] : [.25, .5, 1]).forEach(x => ch.append(btn('', x === 1 ? 'الكل' : iso(x * 100 + '%') + (buy ? ' من النقد' : ''), () => { qi.value = Math.max(1, Math.floor(max() * x)); upd(); }))); a.append(ch);
   let ti, si, hold = 2;
-  if (buy) { const w = el('div', 'three'), [tw, t1] = field('بع عند ربح %', 'tp', 3), [sw, s1] = field('بع عند خسارة %', 'sl', 3), hw = el('div', 'f'), hl = el('label', '', 'مدة الصبر'), hs = el('select', 'in'); hl.htmlFor = hs.id = 'hold'; [['1', 'يوم'], ['2', 'يومان'], ['3', '3 أيام'], ['', 'مفتوحة']].forEach(([v, x]) => { const o = el('option', '', x); o.value = v; hs.append(o); }); hs.value = '2'; hs.onchange = () => { hold = hs.value ? +hs.value : null; }; hw.append(hl, hs); w.append(tw, sw, hw); a.append(w); ti = t1; si = s1; }
-  const sum = el('div', 'card sum'), err = el('p', 'err'); err.setAttribute('role', 'alert'); a.append(sum, el('p', 'muted', when(now())), err);
+  if (buy) { const w = el('div', 'three'), [tw, t1] = field('بع عند ربح %', 'tp', 3), [sw, s1] = field('بع عند خسارة %', 'sl', 3), hw = el('div', 'f'), hl = el('label', '', 'مدة الصبر'), hs = el('select', 'in'); hl.htmlFor = hs.id = 'hold'; [['0', 'اليوم نفسه'], ['1', 'يوم'], ['2', 'يومان'], ['3', '3 أيام'], ['', 'مفتوحة']].forEach(([v, x]) => { const o = el('option', '', x); o.value = v; hs.append(o); }); hs.value = '2'; hs.onchange = () => { hold = hs.value ? +hs.value : null; }; hw.append(hl, hs); w.append(tw, sw, hw); a.append(w); ti = t1; si = s1; }
+  let band = null, bi = null;
+  if (buy && sec === 'close' && !open(now())) { band = range(c); const w = el('label', 'card ck'); bi = el('input'); bi.type = 'checkbox'; bi.checked = true; bi.id = 'band'; w.append(bi, el('span', '', 'ألغِ الشراء إذا افتتح السهم خارج النطاق من ' + f(band[0]) + ' إلى ' + f(band[1]))); a.append(w); }
+  const sum = el('div', 'card sum'), err = el('p', 'err'); err.setAttribute('role', 'alert'); a.append(sum, el('p', 'muted', when(buy ? effective(now()) : now())), err);
   const okb = el('button', 'b ' + side, buy ? 'أرسل أمر الشراء' : 'أرسل أمر البيع'); okb.style.width = '100%'; a.append(okb);
   const pct = i => { const v = parseFloat(i.value); return v > 0 && v < 100 ? v / 100 : null; };
   function upd() {
-    kb.forEach(([k, b]) => b.setAttribute('aria-pressed', k === kind)); lw.hidden = kind !== 'lim'; err.textContent = '';
+    kb.forEach(([k, b]) => b.setAttribute('aria-pressed', k === kind)); lw.hidden = kind !== 'lim'; if (bi) bi.parentNode.hidden = kind === 'lim'; err.textContent = '';
     const q = parseInt(qi.value) || 0, r = kind === 'lim' && +li.value || z, cost = q * r, fee = cost * Desk.FEE; sum.replaceChildren();
     const line = (x, y, k) => sum.append(el('span', '', x), el('b', k || '', y));
     if (buy) { line('قيمة الأسهم', f(cost)); line('العمولة', f(fee)); line('الإجمالي', f(cost + fee) + ' ريال'); const paid = cost + fee, at = m => q * r * m * (1 - Desk.FEE) - paid;
@@ -179,8 +193,8 @@ function ticket(c, side, src) {
     } else { const net = cost - fee, w = net - q * p.avg * (1 + Desk.FEE); line('يصلك بعد العمولة', f(net) + ' ريال'); line(w >= 0 ? 'ربح الصفقة' : 'خسارة الصفقة', sg(w) + ' ريال', cls(w)); }
   }
   a.noValidate = true; a.oninput = upd;
-  a.onsubmit = e => { e.preventDefault(); const t = now(), o = { code: c, side, q: Number(qi.value), ref: z, limit: kind === 'lim' ? Number(li.value) : null, src: src || 'me' };
-    if (buy) Object.assign(o, { tp: pct(ti), sl: pct(si), hold }); const m = Desk.place(st, o, t); if (m) { err.textContent = m; return; } save(); close(); go('port'); toast('وصل الأمر. ' + (o.limit ? 'ينفذ إذا وصل السعر إلى حدك خلال جلسة واحدة.' : when(t))); };
+  a.onsubmit = e => { e.preventDefault(); const real = now(), t = buy ? effective(real) : real, o = { sent: real, code: c, side, q: Number(qi.value), ref: z, limit: kind === 'lim' ? Number(li.value) : null, src: src || 'me' };
+    if (buy) Object.assign(o, { tp: pct(ti), sl: pct(si), hold }, bi && bi.checked && !o.limit ? { min: band[0], max: band[1] } : {}); const m = Desk.place(st, o, t); if (m) { err.textContent = m; return; } save(); close(); go('port'); toast('وصل الأمر. ' + (o.limit ? 'ينفذ إذا وصل السعر إلى حدك خلال جلسة واحدة.' : when(t))); };
   upd(); show(a);
 }
 function edit(c) {
@@ -188,20 +202,21 @@ function edit(c) {
   const [t, ti] = field('بع عند ربح %', 'tp', p.tp == null ? '' : +(p.tp * 100).toFixed(2)), [s, si] = field('بع عند خسارة %', 'sl', p.sl == null ? '' : +(p.sl * 100).toFixed(2)), [h, hi] = field('أيام الصبر', 'hold', p.hold ?? '', { step: 1 }); w.append(t, s, h);
   const o = el('p', 'muted'), g = i => { const v = parseFloat(i.value); return v > 0 && v < 100 ? v / 100 : null; }, u = () => { const v = Desk.levels({ avg: p.avg, tp: g(ti), sl: g(si) }); o.textContent = 'هدف ' + f(v.target) + '، ووقف ' + f(v.stop) + '. اترك الخانة فارغة لإلغائها.'; };
   const b = el('button', 'b main', 'احفظ'); b.style.width = '100%'; a.append(w, o, b); a.noValidate = true; a.oninput = u; u();
-  a.onsubmit = e => { e.preventDefault(); p.tp = g(ti); p.sl = g(si); const n = parseInt(hi.value); p.hold = n > 0 ? n : null; save(); close(); draw(); toast('حُفظ التعديل، ويسري على الأسعار التي لم تصل بعد.'); }; show(a);
+  a.onsubmit = e => { e.preventDefault(); p.tp = g(ti); p.sl = g(si); const n = parseInt(hi.value); p.hold = n >= 0 ? n : null; save(); close(); draw(); toast('حُفظ التعديل، ويسري على الأسعار التي لم تصل بعد.'); }; show(a);
 }
 
 // ---------- المستشار
 function adviceView() {
   const a = $('adv'); a.replaceChildren(); const n = nextAdvice(), l = liveAdvice();
-  const call = (title, c, why, m, ps) => { const k = el('div', 'card call'); k.append(el('small', 'muted', title), el('p', 'word', 'ادخل: ' + name(c)), el('p', '', why)); k.append(el('p', 'muted', 'الطرق: ' + list(m) + '.')); const q = quote(c).p; k.append(el('p', '', 'بع عند ربح 3% (نحو ' + f(q * 1.03) + ') أو خسارة 3% (نحو ' + f(q * .97) + ')، وإلا فعند إغلاق ثاني جلسة بعد الشراء.'), el('p', 'muted', ps)); const b = el('div', 'btns'); b.append(btn('b', 'شاهد السهم', () => detail(c)), btn('b buy', 'اشترِ وهميًا', () => ticket(c, 'buy', 'advice'))); k.append(b); a.append(k); };
+  const call = (title, c, why, m, ps, rg) => { const k = el('div', 'card call'); k.append(el('small', 'muted', title), el('p', 'word', 'ادخل: ' + name(c)), el('p', '', why)); if (rg) { const z = el('p', 'rng'); z.append(el('small', '', 'اشترِ فقط إذا كان السعر بين'), el('b', 'n', f(rg[0]) + ' و ' + f(rg[1])), el('small', '', 'خارج هذا النطاق التوصية ملغاة، سواء ارتفع السهم أو هبط.')); k.append(z); } k.append(el('p', 'muted', 'الطرق: ' + list(m) + '.')); const q = quote(c).p; k.append(el('p', '', 'بع عند ربح 3% (نحو ' + f(q * 1.03) + ') أو خسارة 3% (نحو ' + f(q * .97) + ')، وإلا فعند إغلاق ثاني جلسة بعد الشراء.'), el('p', 'muted', ps)); const b = el('div', 'btns'); b.append(btn('b', 'شاهد السهم', () => detail(c)), btn('b buy', 'اشترِ وهميًا', () => ticket(c, 'buy', 'advice'))); k.append(b); a.append(k); };
   const rate = p => 'هذا الاختيار نجح سابقًا ' + Math.round(p.win / p.n * 100) + ' مرة من كل 100 (' + f(p.n, 0) + ' تجربة).';
   if (l && l.late) { const k = el('div', 'card'); k.append(el('p', '', 'اختار المستشار أثناء جلسة اليوم ' + name(l.c) + ' الساعة ' + iso(l.t) + '، وفات وقت الدخول.')); a.append(k); }
   else if (l) call('أثناء الجلسة، الساعة ' + iso(l.t), l.c, 'اتفقت عليه ' + l.m.length + ' طرق لحظية اليوم.', l.m, rate(D.advice.past.live));
-  if (n) call('للجلسة القادمة، عند الافتتاح', n.code, n.methods.length === 1 ? 'أعطت طريقة واحدة إشارة عليه.' : 'أعطت ' + n.methods.length + ' طرق إشارة عليه، وهو الأكثر اتفاقًا في القائمة النقية.', n.methods, rate(D.advice.past.next));
-  if (!n && (!l || l.late)) { const k = el('div', 'card'); k.append(el('p', '', 'لا توجد نصيحة دخول الآن. تصدر نصيحة الغد بعد الإغلاق، ونصيحة لحظية أثناء الجلسة إذا اتفقت ثلاث طرق.')); a.append(k); }
-  const o = $('advopen'); o.replaceChildren(); const r = followed().filter(x => x.status === 'open' || x.status === 'closed').slice(-8).reverse(); $('advh').hidden = !r.length;
-  r.forEach(x => { const c = el('div', 'card'), h = el('div', 'hd'), t = el('div'), q = quote(x.code).p, out = x.status === 'closed' || q <= x.stop || q >= x.target, g = x.status === 'closed' ? x.ret : q / x.entry - 1;
+  if (n) call('للجلسة القادمة، عند الافتتاح', n.code, n.methods.length === 1 ? 'أعطت طريقة واحدة إشارة عليه.' : 'أعطت ' + n.methods.length + ' طرق إشارة عليه، وهو الأكثر اتفاقًا في القائمة النقية.', n.methods, rate(D.advice.past.next), range(n.code));
+  if (!n && (!l || l.late)) { const k = el('div', 'card'); k.append(el('p', '', sec === 'live' ? 'لا توجد نصيحة لحظية الآن. تظهر أثناء الجلسة إذا اتفقت ثلاث طرق على سهم واحد.' : 'لا توجد توصية الآن. تصدر توصية الجلسة القادمة نحو الساعة 8:30 مساءً من أيام التداول.')); a.append(k); }
+  const o = $('advopen'); o.replaceChildren(); const r = followed().filter(x => x.kind === SEC[sec].kind && x.status !== 'pending' && x.entry_day).slice(-8).reverse(); $('advh').hidden = !r.length;
+  r.forEach(x => { if (x.status === 'skipped') { const c = el('div', 'card'); c.append(el('h3', '', name(x.code)), el('p', 'muted', 'أُلغيت التوصية: افتتح ' + short(x.entry_day) + ' عند ' + f(x.opened) + '، خارج النطاق.')); o.append(c); return; }
+    const c = el('div', 'card'), h = el('div', 'hd'), t = el('div'), q = quote(x.code).p, out = x.status === 'closed' || q <= x.stop || q >= x.target, g = x.status === 'closed' ? x.ret : q / x.entry - 1;
     t.append(el('h3', '', name(x.code)), el('p', 'muted', 'دخل ' + short(x.entry_day) + ' بسعر ' + f(x.entry) + (x.status === 'closed' ? '، وخرج ' + short(x.exit_day) + ' بسعر ' + f(x.exit) + '.' : '. هدف ' + f(x.target) + ' ووقف ' + f(x.stop) + '.'))); const e = el('div', 'end'); e.append(el('span', 'tag ' + (out ? 'out' : 'wait'), x.status === 'closed' ? 'خرج' : out ? 'اخرج الآن' : 'احتفظ'), el('b', 'n ' + cls(g), pc(g))); h.append(t, e); c.append(h); o.append(c); });
 }
 
@@ -212,9 +227,9 @@ function change(series, first, n, end) {           // التغير منذ بدا
 function results() {
   document.querySelectorAll('#span button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === span));
   const b = $('rows'); b.replaceChildren(); const t0 = st.created.slice(0, 10), from = span ? shift(now().slice(0, 10), span) : '0', T = D.tasi, tb = [...T].filter(x => x[0] <= t0).pop() || T[0], start = span && from > t0 ? [...T].filter(x => x[0] < from).pop() || tb : tb;
-  const me = change(st.eq, st.start, span, equity()), ad = change(D.advice.eq, D.advice.cash, span) || [0, 0], lt = T[T.length - 1];
-  for (const [x, y] of [['أنا', me], ['المستشار', ad], ['مؤشر تاسي', [null, lt[1] / start[1] - 1]]]) { const r = el('tr'); r.append(el('td', '', x), el('td', cls(y[1]), y[0] == null ? '—' : sg(y[0]) + ' ريال'), el('td', cls(y[1]), pc(y[1]))); b.append(r); }
-  const h = st.hist.filter(x => x.to.slice(0, 10) >= from), s = Desk.score(h), ah = D.advice.rows.filter(x => x.status === 'closed' && x.exit_day >= from), aw = ah.filter(x => x.ret > 0).length, k = $('stats'); k.replaceChildren();
+  const me = change(st.eq, st.start, span, equity()), ad = change(D.advice.eq[SEC[sec].kind], D.advice.cash, span) || [0, 0], lt = T[T.length - 1], ot = sec === 'live' ? 'close' : 'live', os = book[ot], oc = change(os.eq, os.start, span, equity(os));
+  for (const [x, y] of [['أنا', me], ['المستشار', ad], ['مؤشر تاسي', [null, lt[1] / start[1] - 1]], ['أنا في قسم «' + SEC[ot].n + '»', oc]]) { const r = el('tr'); r.append(el('td', '', x), el('td', cls(y[1]), y[0] == null ? '—' : sg(y[0]) + ' ريال'), el('td', cls(y[1]), pc(y[1]))); b.append(r); }
+  const h = st.hist.filter(x => x.to.slice(0, 10) >= from), s = Desk.score(h), ah = D.advice.rows.filter(x => x.kind === SEC[sec].kind && x.status === 'closed' && x.exit_day >= from), aw = ah.filter(x => x.ret > 0).length, k = $('stats'); k.replaceChildren();
   for (const [x, y] of [['صفقاتي المنتهية', f(s.n, 0) + (s.n ? '، ربح منها ' + f(s.win, 0) : '')], ['متوسط صفقتي بعد العمولة', pc(s.mean)], ['صفقات المستشار المنتهية', f(ah.length, 0) + (ah.length ? '، ربح منها ' + f(aw, 0) : '')], ['متوسط صفقته بعد التكاليف', ah.length ? pc(ah.reduce((a, x) => a + x.ret, 0) / ah.length) : '—']]) k.append(el('span', '', x), el('b', '', y));
   const e = $('curve'); e.replaceChildren(); if (st.eq.length > 1) e.append(chart([st.start, ...st.eq.map(x => x[1])], [], 'قيمة محفظتك بعد كل جلسة'));
   const l = $('hist'); l.replaceChildren(); if (!h.length) l.append(el('p', 'muted', 'لم تنتهِ أي صفقة في هذه الفترة. تظهر هنا بعد أول بيع.'));
@@ -226,24 +241,25 @@ function draw() {
   $('tot').textContent = f(q); $('all').textContent = sg(all) + ' ريال (' + pc(all / st.start) + ')'; $('all').className = 'n ' + (all > .005 ? 'g' : all < -.005 ? 'l' : '');
   $('cash').textContent = f(Desk.free(st), 0); $('val').textContent = f(q - st.cash, 0); $('day').textContent = sg(day); $('day').className = 'n ' + (day > .005 ? 'g' : day < -.005 ? 'l' : '');
   $('st').className = 'st' + (open(t) ? ' on' : ''); $('sttx').textContent = failed ? 'تعذر جلب الأسعار، نعرض آخر إغلاق' : (open(t) ? 'الجلسة مفتوحة' : 'السوق مغلق') + (px.asof ? ' · أسعار ' + short(px.asof.replace(' ', 'T')) : '');
-  $('nosave').hidden = saved;
+  $('nosave').hidden = saved; $('say').textContent = SEC[sec].say; document.querySelectorAll('#sec button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === sec));
   document.querySelectorAll('.view').forEach(v => { v.hidden = v.id !== 'v-' + tab; }); document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === tab));
   ({ port, market, advice: adviceView, results })[tab]();
 }
 function go(t) { tab = t; draw(); scrollTo(0, 0); }
 let tm; function toast(x) { const t = $('toast'); t.textContent = x; t.hidden = false; clearTimeout(tm); tm = setTimeout(() => { t.hidden = true; }, 6000); }
 
+document.querySelectorAll('#sec button').forEach(b => b.onclick = () => { sec = b.dataset.s; st = book[sec]; save(); draw(); });
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => go(b.dataset.t));
 document.querySelectorAll('#flt button').forEach(b => b.onclick = () => { filter = b.dataset.k; document.querySelectorAll('#flt button').forEach(x => x.setAttribute('aria-pressed', x === b)); market(); });
 document.querySelectorAll('#span button').forEach(b => b.onclick = () => { span = +b.dataset.n; results(); });
 $('q').oninput = market; $('dlg').onclick = e => { if (e.target === $('dlg')) close(); };
 $('reset').onclick = () => {
-  const a = el('form'); a.append(head('ابدأ من جديد', 'تُحذف محفظتك الوهمية وسجل صفقاتك من هذا الجهاز نهائيًا.')); const [w, i] = field('الرصيد الوهمي بالريال', 'cap', st.start); const b = el('button', 'b sell', 'احذف وابدأ'); b.style.width = '100%'; a.append(w, b); a.noValidate = true;
+  const a = el('form'); a.append(head('ابدأ من جديد', 'تُحذف محفظتك وسجل صفقاتك في قسم «' + SEC[sec].n + '» من هذا الجهاز نهائيًا. القسم الآخر لا يتغير.')); const [w, i] = field('الرصيد الوهمي بالريال', 'cap', st.start); const b = el('button', 'b sell', 'احذف وابدأ'); b.style.width = '100%'; a.append(w, b); a.noValidate = true;
   a.onsubmit = e => { e.preventDefault(); const v = parseFloat(i.value); if (!(v >= 100)) return; st = Desk.fresh(v, now()); save(); close(); go('port'); load(); }; show(a);
 };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText('desk1:' + btoa(unescape(encodeURIComponent(JSON.stringify(st))))); toast('نُسخت المحفظة. الصقها في الملاحظات لتستعيدها لاحقًا.'); } catch (e) { toast('المتصفح منع النسخ.'); } };
 $('paste').onclick = () => {
-  const a = el('form'); a.append(head('استعد نسخة', 'الصق النص الذي نسخته. يحل محل المحفظة الحالية في هذا الجهاز.')); const i = el('textarea', 'in'); i.rows = 4; i.setAttribute('aria-label', 'نص النسخة'); const er = el('p', 'err'), b = el('button', 'b main', 'استعد'); b.style.width = '100%'; a.append(i, er, b);
+  const a = el('form'); a.append(head('استعد نسخة', 'الصق النص الذي نسخته. يحل محل محفظة قسم «' + SEC[sec].n + '» في هذا الجهاز.')); const i = el('textarea', 'in'); i.rows = 4; i.setAttribute('aria-label', 'نص النسخة'); const er = el('p', 'err'), b = el('button', 'b main', 'استعد'); b.style.width = '100%'; a.append(i, er, b);
   a.onsubmit = e => { e.preventDefault(); try { const x = JSON.parse(decodeURIComponent(escape(atob(i.value.trim().replace(/^desk1:/, ''))))); if (x.v !== 1 || !(x.cash >= 0) || !x.pos || !Array.isArray(x.ord) || !Array.isArray(x.hist) || !Array.isArray(x.eq)) throw 0; st = x; save(); close(); go('port'); load(); } catch (_) { er.textContent = 'النص غير صالح.'; } }; show(a);
 };
 save(); draw(); load();

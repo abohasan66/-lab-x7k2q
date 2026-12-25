@@ -96,9 +96,10 @@ def paper(stocks):
     r = next((x for x in book.get("rows", []) if x["kind"] == "next" and x["status"] == "pending"), None)
     say = "لا توجد نصيحة جديدة للجلسة القادمة."
     if r and r["code"] in stocks:
-        past = book["past"]["next"]
+        past, close = book["past"]["next"], stocks[r["code"]]["px"]
         say = (f'نصيحة الجلسة القادمة: <b>{e(stocks[r["code"]]["n"])}</b>، وعليه {len(r["methods"])} من الإشارات. '
-               f'هذا الاختيار نجح سابقًا {past["win"] / past["n"]:.0%} فقط، فجرّبه وهميًا.')
+               f'هذا الاختيار نجح سابقًا {past["win"] / past["n"]:.0%} فقط، فجرّبه وهميًا. '
+               f'تُلغى إذا كان السعر خارج {close * (1 + book["low"]):.2f} إلى {close * (1 + book["high"]):.2f}.')
     return f"""<h2 class="sub">التداول الوهمي</h2><div class="panel"><p>{say}</p>
 <a class="livelink" href="trade.html" target="_top">افتح منصة التداول الوهمي</a></div>"""
 

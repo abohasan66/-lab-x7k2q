@@ -1,5 +1,6 @@
 <!doctype html><html lang="ar" dir="rtl">{{HEAD}}<body><div class="wrap">
 <div class="bar"><h1>التداول الوهمي</h1><a href="index.html" target="_top">المختبر ←</a></div>
+<div class="seg" id="sec" role="group" aria-label="القسم"><button type="button" data-s="close">على الإغلاق</button><button type="button" data-s="live">لحظي</button></div><p class="muted" id="say" style="margin:0 0 12px"></p>
 <div class="acct"><div class="st" id="st" style="color:#b9c8de"><i></i><span id="sttx"></span></div>
 <small style="margin-top:10px">قيمة المحفظة بالريال الوهمي</small><div class="tot" id="tot"></div><b id="all"></b>
 <div class="row"><div><small>النقد المتاح</small><b id="cash"></b></div><div><small>قيمة الأسهم</small><b id="val"></b></div><div><small>ربح آخر جلسة</small><b id="day"></b></div></div></div>
@@ -12,9 +13,9 @@
 <div class="view" id="v-advice" hidden><h2>ماذا يقول المستشار؟</h2><div id="adv"></div><h2 id="advh" hidden>نصائحه السابقة</h2><div id="advopen"></div>{{PROOF}}</div>
 <div class="view" id="v-results" hidden><h2>الربح والخسارة</h2><div class="seg" id="span"><button type="button" data-n="7">أسبوع</button><button type="button" data-n="14">أسبوعان</button><button type="button" data-n="30">شهر</button><button type="button" data-n="0">الكل</button></div>
 <div class="card"><table class="res"><thead><tr><th></th><th>بالريال</th><th>النسبة</th></tr></thead><tbody id="rows"></tbody></table><div id="curve"></div></div>
-<div class="card sum" id="stats"></div><p class="muted">ربحك يشمل الأسهم التي لم تبعها بعد. يبدأ المستشار بـ {{ACASH}} ريال وهمي ويشتري بـ {{ASIZE}} في كل نصيحة. أرقام المستشار وتاسي تتحدث بعد الإغلاق.</p>
+<div class="card sum" id="stats"></div><p class="muted">ربحك يشمل الأسهم التي لم تبعها بعد. يبدأ المستشار بـ {{ACASH}} ريال وهمي ويشتري بـ {{ASIZE}} في كل نصيحة، ولكل قسم محفظة مستقلة. أرقام المستشار وتاسي تتحدث بعد الإغلاق.</p>
 <h2>كشف الصفقات</h2><div class="card list" id="hist"></div>
-<h2>إدارة المحفظة</h2><div class="card"><p class="muted">محفظتك محفوظة في هذا المتصفح فقط ولا يراها أحد. إذا مسحت بيانات المتصفح أو غيّرت الجوال فانسخها أولًا.</p><div class="btns"><button class="b" id="copy" type="button">انسخ المحفظة</button><button class="b" id="paste" type="button">استعد نسخة</button></div><div class="btns"><button class="b" id="reset" type="button">ابدأ من جديد أو غيّر الرصيد</button></div></div></div>
+<h2>إدارة المحفظة</h2><div class="card"><p class="muted">لكل قسم محفظته. محفظتك محفوظة في هذا المتصفح فقط ولا يراها أحد. إذا مسحت بيانات المتصفح أو غيّرت الجوال فانسخها أولًا.</p><div class="btns"><button class="b" id="copy" type="button">انسخ المحفظة</button><button class="b" id="paste" type="button">استعد نسخة</button></div><div class="btns"><button class="b" id="reset" type="button">ابدأ من جديد أو غيّر الرصيد</button></div></div></div>
 </main><p class="muted" style="margin-top:18px">كل الأموال هنا وهمية، والنصائح تجربة وليست توصية. أسعار Yahoo متأخرة نحو 15 دقيقة. العمولة المحسوبة {{FEE}} لكل عملية مع الضريبة.</p></div>
 <nav class="tabs" role="tablist" aria-label="أقسام المنصة"><button role="tab" type="button" data-t="port">محفظتي</button><button role="tab" type="button" data-t="market">السوق</button><button role="tab" type="button" data-t="advice">المستشار</button><button role="tab" type="button" data-t="results">النتائج</button></nav>
 <dialog id="dlg"><div class="dsheet" id="body"></div></dialog><div id="toast" role="status" hidden></div>
