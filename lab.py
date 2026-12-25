@@ -30,6 +30,21 @@ def load_universe():
 # 1) البيانات
 # ============================================================
 
+def keep_newer(df, path):
+    """أحياناً يحذف ياهو آخر جلسة ليلاً ثم يعيدها. نُبقي الجلسات الأحدث المحفوظة لدينا بدل ضياعها."""
+    if not os.path.exists(path):
+        return df
+    old = pd.read_csv(path, index_col=0, parse_dates=True)
+    last = df.index[-1]
+    newer = old[old.index > last]
+    if newer.empty or last not in old.index or (newer.index[-1] - last).days > 7:
+        return df
+    k = float(df["Close"].iloc[-1]) / float(old.loc[last, "Close"])      # توزيعات عُدّل بها التاريخ
+    newer = newer[["Open", "High", "Low", "Close", "Volume"]].copy()
+    newer[["Open", "High", "Low", "Close"]] *= k
+    return pd.concat([df, newer])
+
+
 def load_real(code, ticker=None, index=False):
     """يسحب الأسعار اليومية المعدّلة من Yahoo ويحفظ نسخة محلية؛ عند الفشل يستخدم النسخة المحفوظة."""
     os.makedirs(DATA_DIR, exist_ok=True)
@@ -46,6 +61,7 @@ def load_real(code, ticker=None, index=False):
         if len(df) < 200:
             raise ValueError("بيانات غير كافية")
         df.index = pd.to_datetime(df.index).tz_localize(None)
+        df = keep_newer(df, path)
         df.to_csv(path)
         return df, "live"
     except Exception as e:
