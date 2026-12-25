@@ -88,6 +88,54 @@ def yahoo_tasi(now):
         return None
 
 
+PX_KEEP = 30          # جلسات تبقى في site/px لمنصة التداول الوهمي
+
+
+def write_px(f5, snap, outdir, now):
+    """أسعار منصة التداول الوهمي: site/px/<التاريخ>.json لكل جلسة، وindex.json لآخر تحديث.
+
+    الشمعة [رقمها من 10:00 كل 5 دقائق، افتتاح، أعلى، أدنى، إغلاق، حجم]، ورقم 62 هو إغلاق المزاد 15:10.
+    final تعني أن الجلسة اكتملت ولن تتغير.
+    """
+    folder = os.path.join(outdir, "px")
+    os.makedirs(folder, exist_ok=True)
+    tasi = saved_closes("tasi_sahmk")
+    days, closes = {}, {}
+    for c, d in f5.items():
+        if d.empty:
+            continue
+        closes[c] = saved_closes(c)
+        for ts, o, h, l, x, v in d[["Open", "High", "Low", "Close", "Volume"]].itertuples():
+            i = (ts.hour * 60 + ts.minute - 600) // 5
+            if 0 <= i < 62:
+                days.setdefault(ts.normalize(), {}).setdefault(c, []).append(
+                    [i, round(o, 3), round(h, 3), round(l, 3), round(x, 3), int(v) if v == v else 0])
+    for day, s in days.items():
+        final = day.date() < now.date() or (tasi is not None and day in tasi.index)
+        if final:
+            for c, bars in s.items():
+                x = closes[c]
+                # الملف اليومي معدّل بالتوزيعات: فرق أكبر من 3% عن آخر شمعة ليس مزاد إغلاق
+                if x is not None and day in x.index and abs(x[day] / bars[-1][4] - 1) < 0.03:
+                    bars.append([62] + [round(float(x[day]), 3)] * 4 + [0])
+        name = str(day.date())
+        with open(os.path.join(folder, name + ".json"), "w", encoding="utf-8") as f:
+            json.dump({"day": name, "final": bool(final), "s": s}, f, separators=(",", ":"))
+    files = sorted(x for x in os.listdir(folder) if re.fullmatch(r"\d{4}-\d\d-\d\d\.json", x))
+    for old in files[:-PX_KEEP]:
+        os.remove(os.path.join(folder, old))
+    live = None
+    if snap:
+        sig = {}
+        for x in snap["sigs"]:
+            sig.setdefault(x["code"], {})[x["key"]] = x["t0"]
+        live = {"day": str(snap["last"].date()), "sig": sig}
+    with open(os.path.join(folder, "index.json"), "w", encoding="utf-8") as f:
+        json.dump({"asof": max(d.index[-1] for d in f5.values() if not d.empty).strftime("%Y-%m-%d %H:%M"),
+                   "days": [x[:-5] for x in files[-PX_KEEP:]], "live": live}, f, separators=(",", ":"))
+    print("px:", len(files), "جلسة")
+
+
 def write_market(f5, names, uni_codes, mine, outdir, now):
     """يكتب market_frag.html: تاسي من «سهمك» (طلب واحد) + أعلى الأسهم محسوبة من شموع 5 دقائق (بلا حصة)."""
     import lab
@@ -232,6 +280,11 @@ def main():
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     open(out, "w", encoding="utf-8").write(page)
     print("تم:", out)
+    try:
+        if not DEMO and f5:
+            write_px(f5, snap, os.path.dirname(os.path.abspath(out)), now)
+    except Exception as ex:
+        print("  ! تعذّر تحديث أسعار المنصة:", str(ex)[:120])
     try:
         if not DEMO and f5:
             write_market(f5, names, set(str(c).strip() for c in uni.code), set(mine), os.path.dirname(os.path.abspath(out)), now)
