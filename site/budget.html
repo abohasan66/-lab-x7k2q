@@ -79,6 +79,31 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .btn.main{background:var(--navy);color:#fff;border-color:var(--navy)}
 .btn.danger{background:var(--neg);color:#fff;border-color:var(--neg)}
 
+/* المدخرات */
+.pots{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.pots .two{display:grid;grid-template-columns:1fr 1fr}
+.pots .two button{border:0;background:none;padding:10px 16px;text-align:right}
+.pots .two button+button{border-right:1px solid var(--line)}
+.pots .two button[aria-expanded=true]{background:#fbf5e6}
+.pots small{display:block;font-size:15px;color:var(--t2)}
+.pots b{font-size:23px;line-height:1.35}
+.move{background:#fbf5e6;padding:12px 16px}
+.move label,.close label{display:block;font-size:15px;color:var(--t2)}
+.field{display:block;width:100%;height:48px;margin-top:4px;border:1px solid var(--line);border-radius:10px;background:#fff;direction:ltr;text-align:center;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.move .btns{margin-top:10px}
+.move ul{list-style:none;margin-top:10px;max-height:220px;overflow:auto}
+.move li{display:flex;justify-content:space-between;gap:10px;font-size:15px;padding:6px 0;border-top:1px solid var(--line)}
+.close{max-height:100%;overflow:auto}
+.close h2{font-size:20px;margin-bottom:6px}
+.close p{font-size:15.5px;margin-bottom:10px}
+.close .sum{background:var(--card2);border-radius:10px;padding:8px 12px}
+.close .sum div{display:flex;justify-content:space-between}
+.close .sum div:last-child{font-weight:700}
+.close .chk{display:flex;gap:10px;align-items:flex-start;margin:10px 0;color:var(--t1)}
+.close .chk input{width:22px;height:22px;flex:none;margin-top:2px}
+.close .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.close .warn{color:var(--neg)}
+
 /* القفل */
 .lock{text-align:center;max-width:320px;margin:0 auto;padding-top:5vh}
 .lock h2{font-size:21px;font-weight:600}
@@ -126,6 +151,17 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
       <small id="lf-s"></small>
       <div class="real"><span>المصروف الفعلي <b class="num" id="ac-v">0</b></span><span id="sp"><span id="sp-l">الفائض</span> <b class="num" id="sp-v">0</b></span></div>
     </div></div>
+    <div class="pots">
+      <div class="two">
+        <button id="p-save" aria-expanded="false"><small>الادخار</small><b class="num"></b></button>
+        <button id="p-emer" aria-expanded="false"><small>الطوارئ</small><b class="num"></b></button>
+      </div>
+      <div class="move" id="move" hidden>
+        <label><span id="mv-l"></span><input class="field" id="mv-a" inputmode="decimal" autocomplete="off" placeholder="0"></label>
+        <div class="btns"><button class="btn main" id="mv-in">إضافة</button><button class="btn" id="mv-out">سحب</button></div>
+        <ul id="mv-log"></ul>
+      </div>
+    </div>
     <div id="groups"></div>
     <div class="tools">
       <p>الفائض هو ما بقي من المبالغ المخططة بعد المصروف الفعلي. والأسبوع الرابع يشمل الأيام حتى آخر الشهر.</p>
@@ -145,6 +181,17 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 <div class="toast" id="toast" role="status" hidden><span></span><button></button></div>
 <div class="ask" id="ask" role="dialog" aria-modal="true" hidden><div><p></p><div class="btns"><button class="btn danger" id="ask-y"></button><button class="btn" id="ask-n">إلغاء</button></div></div></div>
 
+<div class="ask" id="close" role="dialog" aria-modal="true" aria-labelledby="cl-t" hidden><div class="close">
+  <h2 id="cl-t">بدء شهر جديد</h2>
+  <div class="sum"><div><span>الراتب</span><span class="num" id="cl-s"></span></div><div><span>المصروف (دون الادخار)</span><span class="num" id="cl-x"></span></div><div><span>الباقي معك</span><span class="num" id="cl-r"></span></div></div>
+  <label class="chk" id="cl-u"><input type="checkbox" id="cl-p"><span></span></label>
+  <p id="cl-h"></p>
+  <div class="btns"><button class="btn" id="cl-as">كله للادخار</button><button class="btn" id="cl-ae">كله للطوارئ</button></div>
+  <div class="two"><label>إلى الادخار<input class="field" id="cl-save" inputmode="decimal" autocomplete="off" placeholder="0"></label><label>إلى الطوارئ<input class="field" id="cl-emer" inputmode="decimal" autocomplete="off" placeholder="0"></label></div>
+  <p id="cl-w" role="status"></p>
+  <div class="btns"><button class="btn main" id="cl-y">ابدأ الشهر</button><button class="btn" id="cl-n">إلغاء</button></div>
+</div></div>
+
 <script>
 'use strict';
 const $=id=>document.getElementById(id), KEY='budget_v1', TRY='budget_try', LAST='budget_backup';
@@ -154,7 +201,9 @@ const fresh=()=>({salary:0,
   semi:['مصروف المنزل','الجوال','الكهرباء والماء','البنزين'].map(n=>({n,a:0}))});
 
 /* يكمّل البيانات المحفوظة قبل إضافة الأسابيع: w مصروف كل أسبوع من الأربعة */
-const upgrade=d=>{GROUPS.forEach(([g])=>{d[g].forEach(i=>{if(!Array.isArray(i.w))i.w=[0,0,0,0]});d[g]=d[g].filter(i=>!blank(i))});return d};
+const upgrade=d=>{GROUPS.forEach(([g])=>{d[g].forEach(i=>{if(!Array.isArray(i.w))i.w=[0,0,0,0]});d[g]=d[g].filter(i=>!blank(i))});
+  /* save وemer رصيدان، log حركاتهما، months عدد الشهور المنتهية، hand ما أضيف يدويًا هذا الشهر */
+  return Object.assign(d,{save:d.save||0,emer:d.emer||0,months:d.months||0,hand:d.hand||0,log:d.log||[]})};
 /* بند بلا اسم ولا مبالغ: يُحذف عند الفتح، ولا يُضاف بند جديد ما دام موجودًا */
 const blank=i=>!i.n.trim()&&!i.a&&!i.w.some(v=>v);
 const round=v=>Math.round(v*100)/100, spent=i=>round(i.w.reduce((s,v)=>s+v,0));
@@ -239,7 +288,7 @@ async function press(c){
   if(c){b.textContent=c==='del'?'⌫':c;if(c==='del')b.setAttribute('aria-label','مسح');b.onclick=()=>press(c)}
   $('pad').append(b)});
 addEventListener('keydown',e=>{if($('lock').hidden)return;if(/^\d$/.test(e.key))press(e.key);else if(e.key==='Backspace')press('del')});
-async function lock(){if(!D)return;$('ask').hidden=true;const p=chain;D=null;key=null;$('groups').replaceChildren();$('salary').value='';$('toast').hidden=true;undo=null;await p;lockScreen('open')}
+async function lock(){if(!D)return;$('ask').hidden=$('close').hidden=true;pot=null;C=null;$('mv-log').replaceChildren();const p=chain;D=null;key=null;$('groups').replaceChildren();$('salary').value='';$('toast').hidden=true;undo=null;await p;lockScreen('open')}
 
 /* ===== الصفحة ===== */
 function show(){$('lock').hidden=true;$('app').hidden=false;render();scrollTo(0,0)}
@@ -251,7 +300,7 @@ function amount(i,read,write){
   i.onkeydown=e=>{if(e.key==='Enter')i.blur()};
 }
 function render(){
-  rows=[];
+  rows=[];pots();
   amount($('salary'),()=>D.salary,v=>D.salary=v);
   $('groups').replaceChildren(...GROUPS.map(([g,title])=>{
     const s=document.createElement('section');s.className='group';
@@ -309,11 +358,72 @@ function totals(){
   $('lf-s').textContent=!D.salary?'اكتب راتبك فوق، ثم المصروفات تحت.':`المخطط ${fmt(out)} من ${fmt(D.salary)} ريال (${Math.round(pc)}%)`;
 }
 
+/* ===== الادخار والطوارئ ===== */
+const POTS={save:'الادخار',emer:'الطوارئ'};
+let pot=null,mv=0;
+const today=()=>new Date().toLocaleDateString('en-CA');
+function post(p,a,m){D[p]=round(D[p]+a);D.log.unshift({d:today(),p,a,m:m?1:0});D.log.length=Math.min(D.log.length,300)}
+function pots(){
+  Object.keys(POTS).forEach(p=>{$('p-'+p).lastElementChild.textContent=fmt(D[p]);$('p-'+p).setAttribute('aria-expanded',pot===p)});
+  $('move').hidden=!pot;if(!pot)return;
+  $('mv-l').textContent=`مبلغ تضيفه إلى ${POTS[pot]} أو تسحبه`;
+  mv=0;amount($('mv-a'),()=>mv,v=>mv=v);
+  $('mv-log').replaceChildren(...D.log.filter(e=>e.p===pot).slice(0,30).map(e=>{
+    const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('span');
+    a.textContent=`${e.m?'من فائض الشهر':e.a<0?'سحب':'إضافة'} · ${e.d.split('-').reverse().join('/')}`;b.className='num';b.textContent=(e.a<0?'-':'+')+fmt(Math.abs(e.a));li.append(a,b);return li}));
+}
+Object.keys(POTS).forEach(p=>$('p-'+p).onclick=()=>{pot=pot===p?null:p;pots()});
+function move(sign){
+  if(!mv)return toast('اكتب المبلغ أولًا.');
+  if(sign<0&&mv>D[pot])return toast(`الرصيد ${fmt(D[pot])} فقط.`);
+  const old=JSON.stringify(D);
+  post(pot,sign*mv);if(sign>0)D.hand=round(D.hand+mv);
+  toast(`${sign>0?'أُضيف':'سُحب'} ${fmt(mv)} ${sign>0?'إلى':'من'} ${POTS[pot]}.`,'تراجع',()=>{D=JSON.parse(old);render();save()});
+  pots();save();
+}
+$('mv-in').onclick=()=>move(1);$('mv-out').onclick=()=>move(-1);
+
+/* بدء شهر جديد: ما بقي من الراتب بعد المصروف الفعلي يذهب إلى الرصيدين.
+   بند الادخار ليس مصروفًا، فيبقى ضمن الباقي ولا يُحسب مرتين. أول شهر يذهب فائضه إلى الطوارئ، وما بعده إلى الادخار. */
+const saving=i=>/[اإ]دخار|توفير/.test(i.n);
+let C=null;
+function closeCalc(){
+  const items=GROUPS.flatMap(([g])=>D[g]), sum=(l,f)=>round(l.reduce((s,i)=>s+f(i),0)), rest=items.filter(i=>!saving(i));
+  const skipped=rest.filter(i=>i.a&&!spent(i)), used=sum(rest,i=>spent(i)||(C.paid?i.a:0)), left=round(D.salary-used), free=Math.max(0,left);
+  const kept=Math.min(free,sum(items.filter(saving),i=>spent(i)||i.a));
+  C.left=free;C.save=D.months?free:kept;C.emer=round(free-C.save);
+  $('cl-s').textContent=fmt(D.salary);$('cl-x').textContent=fmt(used);$('cl-r').textContent=fmt(left);
+  $('cl-u').hidden=!skipped.length;
+  $('cl-u').lastElementChild.textContent=`لم تسجّل مصروفًا فعليًا لهذه البنود: ${skipped.map(i=>i.n||'بند بلا اسم').join('، ')}. ضع علامة إن كنت دفعتها كاملة.`;
+  $('cl-h').textContent=!free?'لا يوجد فائض هذا الشهر.':(D.months?'الفائض يذهب إلى الادخار.':'فائض أول شهر يذهب إلى الطوارئ، ومن الشهر القادم إلى الادخار.')+' اختر غير ذلك أو قسّمه كما تريد.'
+    +(D.hand?` أضفت يدويًا ${fmt(D.hand)} خلال الشهر، فإن كانت من هذا الراتب فاخصمها هنا.`:'');
+  closeFields();
+}
+function closeFields(){
+  amount($('cl-save'),()=>C.save,v=>{C.save=v;closeWarn()});amount($('cl-emer'),()=>C.emer,v=>{C.emer=v;closeWarn()});closeWarn();
+}
+function closeWarn(){
+  const t=round(C.save+C.emer),over=t>C.left;$('cl-w').classList.toggle('warn',over);
+  $('cl-w').textContent=over?`المجموع ${fmt(t)} أكثر من الباقي معك.`:'سيُصفّر المصروف الفعلي، ويبقى الراتب والمخطط كما هما.';
+}
+$('month').onclick=()=>{C={paid:false};$('cl-p').checked=false;closeCalc();$('close').hidden=false;$('cl-n').focus()};
+$('cl-p').onchange=()=>{C.paid=$('cl-p').checked;closeCalc()};
+$('cl-as').onclick=()=>{C.save=C.left;C.emer=0;closeFields()};$('cl-ae').onclick=()=>{C.emer=C.left;C.save=0;closeFields()};
+$('cl-n').onclick=()=>{$('close').hidden=true};
+$('cl-y').onclick=()=>{
+  if(!D||$('close').hidden)return;
+  const old=JSON.stringify(D);$('close').hidden=true;
+  Object.keys(POTS).forEach(p=>{if(C[p])post(p,C[p],true)});
+  GROUPS.forEach(([g])=>D[g].forEach(i=>i.w=[0,0,0,0]));D.months++;D.hand=0;
+  render();save();scrollTo(0,0);
+  toast('بدأ شهر جديد.','تراجع',()=>{D=JSON.parse(old);render();save()},15000);
+};
+
 /* ===== رسائل ===== */
 let undo=null,tt=0;
-function toast(text,btn,fn){
+function toast(text,btn,fn,ms=6000){
   clearTimeout(tt);const [s,b]=$('toast').children;s.textContent=text;b.hidden=!btn;b.textContent=btn||'';undo=fn||null;
-  $('toast').hidden=false;tt=setTimeout(()=>$('toast').hidden=true,6000)}
+  $('toast').hidden=false;tt=setTimeout(()=>$('toast').hidden=true,ms)}
 $('toast').lastElementChild.onclick=()=>{$('toast').hidden=true;if(undo&&D)undo();undo=null};
 function ask(text,yes,fn){$('ask').querySelector('p').textContent=text;$('ask-y').textContent=yes;$('ask').hidden=false;$('ask-n').focus();
   $('ask-y').onclick=()=>{$('ask').hidden=true;fn()}}
@@ -333,7 +443,8 @@ function clean(o){
   if(!o||o.app!=='budget'||!o.data)throw 0;
   const num=v=>typeof v==='number'&&isFinite(v)&&v>=0?Math.min(v,1e9):0;
   const list=l=>{if(!Array.isArray(l))throw 0;return l.slice(0,200).map(i=>({n:String(i.n??'').slice(0,40),a:num(i.a),w:[0,1,2,3].map(k=>num(Array.isArray(i.w)?i.w[k]:0))}))};
-  return{salary:num(o.data.salary),fixed:list(o.data.fixed),semi:list(o.data.semi)};
+  const x=o.data, log=(Array.isArray(x.log)?x.log:[]).slice(0,300).filter(e=>e&&(e.p==='save'||e.p==='emer')&&isFinite(e.a)).map(e=>({d:String(e.d).slice(0,10),p:e.p,a:+e.a,m:e.m?1:0}));
+  return{salary:num(x.salary),fixed:list(x.fixed),semi:list(x.semi),save:num(x.save),emer:num(x.emer),months:num(x.months),hand:num(x.hand),log};
 }
 $('restore').onclick=$('lk-restore').onclick=()=>$('file').click();
 $('file').onchange=async e=>{
@@ -344,10 +455,6 @@ $('file').onchange=async e=>{
   else toast('افتح الصفحة بالرمز أولًا، ثم استرجع النسخة.');
 };
 $('chpin').onclick=()=>lockScreen('new');
-$('month').onclick=()=>ask('سيُصفّر المصروف الفعلي لكل الأسابيع، ويبقى الراتب والمبالغ المخططة كما هي. هل تبدأ شهرًا جديدًا؟','ابدأ',()=>{
-  if(!D)return;const items=GROUPS.flatMap(([g])=>D[g]),old=items.map(i=>[i,i.w]);
-  items.forEach(i=>i.w=[0,0,0,0]);render();save();
-  toast('بدأ شهر جديد.','تراجع',()=>{old.forEach(([i,w])=>i.w=w);render();save()})});
 $('lockit').onclick=lock;
 $('lk-cancel').onclick=()=>{if(!busy)show()};
 $('forgot').onclick=()=>ask('لا يمكن استرجاع الرمز. تستطيع مسح الميزانية والبدء من جديد، وإن كانت عندك نسخة احتياطية فاسترجعها بعد المسح.','مسح والبدء من جديد',
