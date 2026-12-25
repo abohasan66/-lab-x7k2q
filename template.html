@@ -422,6 +422,13 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
   </details>
 </section>
 
+<section id="team">
+  <h2>فريق التداول</h2>
+  <p class="lead">فريق من الذكاء الاصطناعي يختبر طرق التداول ويجرّبها بمال وهمي. لا توجد أموال حقيقية.</p>
+  <iframe class="liveframe" src="desk.html" title="فريق التداول" loading="lazy"></iframe>
+  <a class="livelink" href="desk.html">فتح صفحة الفريق كاملة ↗</a>
+</section>
+
 <section id="pur">
   <h2>التطهير</h2>
   <p class="lead">المبلغ لكل سهم منقول من دراسة المقاصد (2024)، وهو للمعلومة وليس فتوى. اكتب عدد أسهمك في أي شركة فيظهر المبلغ. راجع منهجية الدراسة لمعرفة وقت احتساب التطهير ومحله، ودقّق الأرقام من المصدر قبل الاعتماد عليها.</p>
@@ -565,6 +572,7 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 </section>
 </main>
 <div class="sheet" id="sheet"><div class="sh-bg"></div><div class="sh-box">
+  <button class="sh-item" data-t="team">🤖 فريق التداول</button>
   <button class="sh-item" data-t="live">📒 السجل الحي</button>
   <button class="sh-item" data-t="dis">🛡 الانضباط</button>
   <button class="sh-item" data-t="lab">🧪 مختبر المؤشرات</button>
@@ -584,7 +592,7 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 <div class="foot wrap">أداة بحث وتحليل شخصية، وليست توصية استثمارية. القرار ومسؤوليته على صاحبه.<br>البيانات اليومية متأخرة، والتنفيذ يكون بعد التحقق من السعر اللحظي.</div>
 
 <script>
-const MORE=['live','dis','lab','crs','pur','gls'];
+const MORE=['team','live','dis','lab','crs','pur','gls'];
 function go(t){
   document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));
   document.querySelectorAll('.bnav button[data-t],.sh-item').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
