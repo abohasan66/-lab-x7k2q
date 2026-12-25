@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f9f9f9">
+<meta name="robots" content="noindex">
+<!-- الأرقام لا تغادر المتصفح: connect-src و form-action مغلقتان، فلا تستطيع الصفحة إرسال شيء -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>ميزانيتي</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f9f9f9;--card:#fff;--card2:#f3f4f6;--line:rgba(11,11,11,.10);
+  --t1:#191919;--t2:#4f4f4f;--t3:#6f6f6f;--pos:#006c10;--neg:#c42e2f;--navy:#10243f;--gold:#8a6a1f;--gold-line:#b8923a;--r:14px}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--t1);font-family:"IBM Plex Sans Arabic","SF Arabic",-apple-system,Tahoma,sans-serif;
+  font-size:17.5px;line-height:1.6;-webkit-font-smoothing:antialiased;padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--gold-line);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px}
+.top{display:flex;justify-content:space-between;align-items:center;padding:16px 0 12px}
+.top h1{font-size:24px;font-weight:700}
+.top a{color:var(--t2);text-decoration:none;font-size:15.5px;padding:10px 0}
+.num{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+
+/* الراتب */
+.salary{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.salary label{display:block;font-weight:600}
+.salary .in{display:flex;align-items:baseline;gap:8px}
+.salary input{flex:1;min-width:0;border:0;border-bottom:2px solid var(--gold-line);background:none;font-size:32px;font-weight:700;
+  padding:2px 0;border-radius:0;direction:ltr;text-align:right;font-variant-numeric:tabular-nums}
+.salary span{color:var(--t2)}
+
+/* الباقي: يبقى ظاهرًا أثناء كتابة المصروفات */
+.left{position:sticky;top:0;z-index:3;margin:10px -16px 0;padding:8px 16px;background:var(--bg)}
+.left>div{background:var(--navy);color:#fff;border-radius:var(--r);padding:12px 16px}
+.left .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.left b{font-size:29px;font-weight:700;line-height:1.3}
+.left.over>div{background:var(--neg)}
+.bar{height:8px;border-radius:9px;background:rgba(255,255,255,.22);overflow:hidden;margin:8px 0 6px}
+.bar i{display:block;height:100%;width:0;background:#fff;border-radius:9px}
+.left small{font-size:14.5px}
+
+/* المصروفات */
+.group{margin-top:20px}
+.group header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.group h2{font-size:19px;font-weight:600}
+.group header .num{font-weight:600;color:var(--t2)}
+.list{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.item{display:flex;align-items:center;border-bottom:1px solid var(--line);padding-right:14px}
+.item input{border:0;background:none;padding:13px 0;min-width:0;border-radius:0}
+.item .nm{flex:1;text-overflow:ellipsis}
+.item .am{width:112px;direction:ltr;text-align:center;font-weight:600;background:var(--card2);border-radius:9px;padding:7px 8px;font-variant-numeric:tabular-nums}
+.item input:focus-visible{outline-offset:-1px}
+.item button{width:44px;height:52px;border:0;background:none;color:var(--t3);font-size:20px;flex:none}
+.add{width:100%;border:0;background:none;color:var(--gold);font-weight:600;padding:13px;min-height:48px}
+
+.tools{margin-top:26px;border-top:1px solid var(--line);padding-top:16px}
+.tools p{font-size:15px;color:var(--t2);margin-bottom:12px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px 8px;font-weight:500;min-height:48px}
+.btn.main{background:var(--navy);color:#fff;border-color:var(--navy)}
+.btn.danger{background:var(--neg);color:#fff;border-color:var(--neg)}
+
+/* القفل */
+.lock{text-align:center;max-width:320px;margin:0 auto;padding-top:5vh}
+.lock h2{font-size:21px;font-weight:600}
+.lock p{color:var(--t2);font-size:15.5px;min-height:50px;margin-top:4px}
+.lock p.err{color:var(--neg);font-weight:500}
+.dots{display:flex;justify-content:center;gap:16px;direction:ltr;margin:14px 0 20px}
+.dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--navy)}
+.dots i.on{background:var(--navy)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;direction:ltr}
+.pad button{height:62px;border-radius:16px;border:1px solid var(--line);background:var(--card);font-size:25px;font-weight:600}
+.pad button:active{background:var(--card2)}
+.pad button:disabled{opacity:.4}
+.link{border:0;background:none;color:var(--t2);text-decoration:underline;padding:14px;margin-top:8px;font-size:15.5px}
+
+.toast{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:9;max-width:528px;margin:auto;
+  background:var(--t1);color:#fff;border-radius:12px;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15.5px}
+.toast button{border:0;background:none;color:#ffd98a;font-weight:700;padding:8px;flex:none}
+.ask{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px}
+.ask>div{background:#fff;border-radius:18px;padding:20px;max-width:380px;width:100%}
+.ask p{margin-bottom:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>💰 ميزانيتي</h1><a href="index.html">رجوع للأسهم ←</a></div>
+
+  <main class="lock" id="lock" hidden>
+    <h2 id="lk-t"></h2>
+    <p id="lk-m" role="status"></p>
+    <div class="dots" id="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="pad" id="pad"></div>
+    <button class="link" id="forgot">نسيت الرمز؟</button>
+    <button class="link" id="lk-restore">استرجاع نسخة احتياطية</button>
+    <button class="link" id="lk-cancel">إلغاء</button>
+  </main>
+
+  <main id="app" hidden>
+    <div class="salary">
+      <label for="salary">الراتب العام (الشهري)</label>
+      <div class="in"><input id="salary" inputmode="decimal" autocomplete="off" placeholder="0"><span>ريال</span></div>
+    </div>
+    <div class="left" id="left"><div>
+      <div class="row"><span id="lf-l">الباقي</span><b class="num" id="lf-v">0</b></div>
+      <div class="bar"><i id="lf-b"></i></div>
+      <small id="lf-s"></small>
+    </div></div>
+    <div id="groups"></div>
+    <div class="tools">
+      <p>أرقامك محفوظة في هذا المتصفح فقط. خذ نسخة احتياطية بعد كل تعديل مهم، لأن مسح بيانات المتصفح يحذفها. ملف النسخة غير مقفل بالرمز، فلا ترسله لأحد.</p>
+      <p id="bk-last"></p>
+      <div class="btns">
+        <button class="btn main" id="backup">نسخة احتياطية</button>
+        <button class="btn" id="restore">استرجاع نسخة</button>
+        <button class="btn" id="chpin">تغيير الرمز</button>
+        <button class="btn" id="lockit">قفل الصفحة</button>
+      </div>
+    </div>
+  </main>
+</div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<div class="toast" id="toast" role="status" hidden><span></span><button></button></div>
+<div class="ask" id="ask" role="dialog" aria-modal="true" hidden><div><p></p><div class="btns"><button class="btn danger" id="ask-y"></button><button class="btn" id="ask-n">إلغاء</button></div></div></div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id), KEY='budget_v1', TRY='budget_try', LAST='budget_backup';
+const GROUPS=[['fixed','المصروفات الثابتة'],['semi','المصروفات شبه الثابتة']];
+const fresh=()=>({salary:0,
+  fixed:['الشغالات','الأقساط','المدارس','الإنترنت','الادخار'].map(n=>({n,a:0})),
+  semi:['مصروف المنزل','الجوال','الكهرباء والماء','البنزين'].map(n=>({n,a:0}))});
+
+/* ===== الأرقام: تقبل ٠-٩ العربية والفارسية والفاصلة العشرية العربية ===== */
+const parse=s=>{
+  s=String(s).replace(/[٠-٩]/g,d=>d.charCodeAt(0)-0x660).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-0x6F0).replace(/٫/g,'.').replace(/[^\d.]/g,'');
+  const v=parseFloat(s);return isFinite(v)?Math.min(Math.round(v*100)/100,1e9):0};
+const fmt=v=>v.toLocaleString('en',{maximumFractionDigits:2});
+
+/* ===== التخزين: مشفّر بمفتاح مشتق من الرمز ===== */
+const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const put=(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v);return true}catch(e){return false}};
+const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))), un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+let D=null,key=null,salt=null,chain=Promise.resolve();
+async function derive(pin,s){
+  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt:s,iterations:300000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+function save(){
+  const text=JSON.stringify(D),k=key,s=salt;
+  chain=chain.then(async()=>{
+    const iv=crypto.getRandomValues(new Uint8Array(12)), parts=[];
+    const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(text)));
+    for(let i=0;i<ct.length;i+=8192)parts.push(String.fromCharCode(...ct.subarray(i,i+8192)));
+    if(!put(KEY,JSON.stringify({s:b64(s),iv:b64(iv),d:btoa(parts.join(''))})))toast('المتصفح لا يحفظ البيانات. أوقف وضع التصفح الخاص ثم أعد المحاولة.');
+  });
+  return chain;
+}
+async function open_(pin){
+  const o=JSON.parse(get(KEY)), s=un(o.s), k=await derive(pin,s);
+  const t=await crypto.subtle.decrypt({name:'AES-GCM',iv:un(o.iv)},k,un(o.d));
+  D=JSON.parse(new TextDecoder().decode(t));key=k;salt=s;
+}
+
+/* ===== شاشة الرمز ===== */
+let mode='open',pin='',first='',pending=null,busy=false,timer=0;
+const TEXT={open:['أدخل الرمز السري',''],new:['اختر رمزًا سريًا من 4 أرقام','احفظه جيدًا، فلا يمكن استرجاعه إذا نسيته.'],again:['أعد كتابة الرمز للتأكيد','']};
+function lockScreen(m,msg,err){
+  mode=m;pin='';dots();
+  $('app').hidden=true;$('lock').hidden=false;
+  $('lk-t').textContent=TEXT[m][0];say(msg??TEXT[m][1],err);
+  $('forgot').hidden=m!=='open';$('lk-restore').hidden=m!=='new'||!!pending||!!D;
+  $('lk-cancel').hidden=m==='open'||!D;
+  wait();
+}
+function say(t,err){$('lk-m').textContent=t;$('lk-m').classList.toggle('err',!!err)}
+function dots(){[...$('dots').children].forEach((d,i)=>d.classList.toggle('on',i<pin.length))}
+const tries=()=>{try{return JSON.parse(get(TRY))||{n:0,t:0}}catch(e){return{n:0,t:0}}};
+function wait(){
+  clearTimeout(timer);
+  const s=Math.ceil((tries().t-Date.now())/1000), on=mode==='open'&&s>0;
+  document.querySelectorAll('#pad button').forEach(b=>b.disabled=on);
+  if(on){say(`محاولات كثيرة خاطئة. انتظر ${s} ثانية.`,true);timer=setTimeout(wait,1000)}
+  else if(mode==='open'&&$('lk-m').textContent.startsWith('محاولات'))say('');
+  return on;
+}
+async function press(c){
+  if(busy||$('lock').hidden||!$('ask').hidden||wait())return;
+  if(c==='del'){pin=pin.slice(0,-1);return dots()}
+  if(pin.length>=4)return;
+  pin+=c;dots();
+  if(pin.length<4)return;
+  busy=true;
+  try{
+    if(mode==='new'){first=pin;lockScreen('again')}
+    else if(mode==='again'){
+      if(pin!==first){lockScreen('new','الرمزان غير متطابقين. اختر الرمز من جديد.',true);return}
+      salt=crypto.getRandomValues(new Uint8Array(16));key=await derive(pin,salt);
+      D=pending||D||fresh();pending=null;put(TRY,null);await save();
+      if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+      show();
+    }else{
+      const p=pin;
+      try{await open_(p);put(TRY,null);show()}
+      catch(e){const t=tries();t.n++;if(t.n%5===0)t.t=Date.now()+30000*(t.n/5);put(TRY,JSON.stringify(t));lockScreen('open','الرمز غير صحيح.',true)}
+    }
+  }finally{pin='';first=mode==='again'?first:'';dots();busy=false}
+}
+['1','2','3','4','5','6','7','8','9','','0','del'].forEach(c=>{
+  const b=document.createElement(c?'button':'span');
+  if(c){b.textContent=c==='del'?'⌫':c;if(c==='del')b.setAttribute('aria-label','مسح');b.onclick=()=>press(c)}
+  $('pad').append(b)});
+addEventListener('keydown',e=>{if($('lock').hidden)return;if(/^\d$/.test(e.key))press(e.key);else if(e.key==='Backspace')press('del')});
+async function lock(){if(!D)return;$('ask').hidden=true;const p=chain;D=null;key=null;$('groups').replaceChildren();$('salary').value='';$('toast').hidden=true;undo=null;await p;lockScreen('open')}
+
+/* ===== الصفحة ===== */
+function show(){$('lock').hidden=true;$('app').hidden=false;render();scrollTo(0,0)}
+function amount(i,read,write){
+  const put_=()=>{const v=read();i.value=v?fmt(v):''};put_();
+  i.oninput=()=>{write(parse(i.value));totals();save()};
+  i.onfocus=()=>{const v=read();i.value=v?String(v):'';i.select()};
+  i.onblur=()=>{if(D)put_()};
+  i.onkeydown=e=>{if(e.key==='Enter')i.blur()};
+}
+function render(){
+  amount($('salary'),()=>D.salary,v=>D.salary=v);
+  $('groups').replaceChildren(...GROUPS.map(([g,title])=>{
+    const s=document.createElement('section');s.className='group';
+    const h=document.createElement('header'),h2=document.createElement('h2'),t=document.createElement('span');
+    h2.textContent=title;t.className='num';t.id='t-'+g;h.append(h2,t);
+    const l=document.createElement('div');l.className='list';
+    D[g].forEach(it=>l.append(row(g,it)));
+    const a=document.createElement('button');a.className='add';a.textContent='+ أضف بندًا';
+    a.onclick=()=>{const it={n:'',a:0};D[g].push(it);const r=row(g,it);a.before(r);r.querySelector('.nm').focus();save()};
+    l.append(a);s.append(h,l);return s}));
+  const b=get(LAST);
+  $('bk-last').textContent=b?'آخر نسخة احتياطية: '+b:'لم تأخذ نسخة احتياطية بعد.';
+  totals();
+}
+function row(g,it){
+  const r=document.createElement('div');r.className='item';
+  const n=document.createElement('input');n.className='nm';n.value=it.n;n.placeholder='اسم البند';n.maxLength=40;n.autocomplete='off';n.setAttribute('aria-label','اسم البند');
+  const a=document.createElement('input');a.className='am';a.inputMode='decimal';a.placeholder='0';a.autocomplete='off';
+  const label=()=>a.setAttribute('aria-label','مبلغ '+(it.n||'البند'));label();
+  n.oninput=()=>{it.n=n.value;label();save()};n.onkeydown=e=>{if(e.key==='Enter')a.focus()};
+  amount(a,()=>it.a,v=>it.a=v);
+  const x=document.createElement('button');x.textContent='×';x.setAttribute('aria-label','حذف البند');
+  x.onclick=()=>{const i=D[g].indexOf(it);D[g].splice(i,1);render();save();
+    toast(`حُذف ${it.n||'البند'}`,'تراجع',()=>{D[g].splice(i,0,it);render();save()})};
+  r.append(n,a,x);return r;
+}
+function totals(){
+  const sum=g=>D[g].reduce((s,i)=>s+i.a,0);
+  const out=Math.round(GROUPS.reduce((s,[g])=>s+sum(g),0)*100)/100, left=Math.round((D.salary-out)*100)/100;
+  GROUPS.forEach(([g])=>$('t-'+g).textContent=fmt(sum(g)));
+  $('left').classList.toggle('over',left<0);
+  $('lf-l').textContent=left<0?'المصروفات زادت على الراتب بـ':'الباقي';
+  $('lf-v').textContent=fmt(Math.abs(left));
+  const pc=D.salary?out/D.salary*100:0;
+  $('lf-b').style.width=Math.min(100,out&&!D.salary?100:pc)+'%';
+  $('lf-s').textContent=!D.salary?'اكتب راتبك فوق، ثم المصروفات تحت.':`المصروفات ${fmt(out)} من ${fmt(D.salary)} ريال (${Math.round(pc)}%)`;
+}
+
+/* ===== رسائل ===== */
+let undo=null,tt=0;
+function toast(text,btn,fn){
+  clearTimeout(tt);const [s,b]=$('toast').children;s.textContent=text;b.hidden=!btn;b.textContent=btn||'';undo=fn||null;
+  $('toast').hidden=false;tt=setTimeout(()=>$('toast').hidden=true,6000)}
+$('toast').lastElementChild.onclick=()=>{$('toast').hidden=true;if(undo&&D)undo();undo=null};
+function ask(text,yes,fn){$('ask').querySelector('p').textContent=text;$('ask-y').textContent=yes;$('ask').hidden=false;$('ask-n').focus();
+  $('ask-y').onclick=()=>{$('ask').hidden=true;fn()}}
+$('ask-n').onclick=()=>$('ask').hidden=true;
+
+/* ===== النسخة الاحتياطية ===== */
+$('backup').onclick=async()=>{
+  const day=new Date().toLocaleDateString('en-CA'), name=`budget-backup-${day}.json`;
+  const f=new File([JSON.stringify({app:'budget',v:1,data:D})],name,{type:'application/json'});
+  try{
+    if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
+  }catch(e){if(e.name!=='AbortError')toast('تعذّر حفظ النسخة. حاول مرة أخرى.');return}
+  put(LAST,day);$('bk-last').textContent='آخر نسخة احتياطية: '+day;
+};
+function clean(o){
+  if(!o||o.app!=='budget'||!o.data)throw 0;
+  const num=v=>typeof v==='number'&&isFinite(v)&&v>=0?Math.min(v,1e9):0;
+  const list=l=>{if(!Array.isArray(l))throw 0;return l.slice(0,200).map(i=>({n:String(i.n??'').slice(0,40),a:num(i.a)}))};
+  return{salary:num(o.data.salary),fixed:list(o.data.fixed),semi:list(o.data.semi)};
+}
+$('restore').onclick=$('lk-restore').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  let d;try{d=clean(JSON.parse(await f.text()))}catch(x){return toast('هذا الملف ليس نسخة احتياطية من ميزانيتي.')}
+  if(D)ask('ستحل النسخة محل الأرقام الحالية. هل تكمل؟','استرجاع',()=>{if(!D)return;D=d;render();save();toast('تم الاسترجاع.')});
+  else if(!get(KEY)){pending=d;lockScreen('new','النسخة جاهزة. اختر رمزًا سريًا لفتحها.')}
+  else toast('افتح الصفحة بالرمز أولًا، ثم استرجع النسخة.');
+};
+$('chpin').onclick=()=>lockScreen('new');
+$('lockit').onclick=lock;
+$('lk-cancel').onclick=()=>{if(!busy)show()};
+$('forgot').onclick=()=>ask('لا يمكن استرجاع الرمز. تستطيع مسح الميزانية والبدء من جديد، وإن كانت عندك نسخة احتياطية فاسترجعها بعد المسح.','مسح والبدء من جديد',
+  ()=>{put(KEY,null);put(TRY,null);put(LAST,null);D=null;lockScreen('new')});
+
+/* تُقفل بعد دقيقة خارج الصفحة، أو إذا تغيّرت البيانات من نافذة أخرى */
+let away=0;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)away=Date.now();else if(away&&Date.now()-away>60000)lock()});
+addEventListener('pageshow',e=>{if(e.persisted)lock()});
+addEventListener('storage',e=>{if(e.key===KEY)lock()});
+
+if(!(window.crypto&&crypto.subtle)){$('lock').hidden=false;$('pad').hidden=$('dots').hidden=$('forgot').hidden=$('lk-restore').hidden=true;say('هذا المتصفح لا يدعم حفظ الأرقام بأمان. افتح الصفحة من سفاري.',true)}
+else lockScreen(get(KEY)?'open':'new');
+</script>
+</body>
+</html>
