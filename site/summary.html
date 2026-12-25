@@ -1,0 +1,426 @@
+<!doctype html><html lang="ar" dir="rtl"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f9f9f9">
+<title>ملخصي | مختبر الأسهم</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f9f9f9; --card:#ffffff; --card2:#f3f4f6; --line:rgba(11,11,11,.10); --grid:#e7e7e7; --axis:#c2c2c2;
+  --t1:#191919; --t2:#4f4f4f; --t3:#6f6f6f;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894;
+  --good:#0aac23; --pos:#006c10; --warn:#fbb315; --warn-t:#8a5a00; --bad:#dc3c3d; --neg:#c42e2f;
+  --gold:#8a6a1f; --gold-line:#b8923a;
+  --r:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--t1);font-family:"IBM Plex Sans Arabic","SF Arabic",-apple-system,Tahoma,sans-serif;
+  font-size:17.5px;line-height:1.6;-webkit-font-smoothing:antialiased;padding-bottom:env(safe-area-inset-bottom)}
+.num,b,td,.code,.ax{font-variant-numeric:tabular-nums}
+bdi{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px}
+
+/* ===== رأس الصفحة ===== */
+.top{padding:22px 0 14px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#ffffff 0%,var(--bg) 100%)}
+.brand{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.brand h1{font-size:26px;font-weight:700;letter-spacing:0}
+.brand h1 span{color:var(--gold)}
+.owner{font-size:15.5px;color:var(--t2);margin-top:2px}
+.asof{text-align:left;font-size:14px;color:var(--t3);line-height:1.5}
+.asof b{color:var(--t1);font-weight:600;display:block;font-size:15.5px}
+.demo{margin-top:12px;padding:8px 12px;border:1px dashed var(--warn);border-radius:10px;color:var(--warn-t);font-size:15.5px}
+
+/* ===== مؤشرات الملخص ===== */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0 4px}
+.kpi{box-shadow:0 1px 2px rgba(0,0,0,.04);background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.kpi small{display:block;color:var(--t2);font-size:14px}
+.kpi b{font-size:28.5px;font-weight:700;display:block;line-height:1.3}
+.kpi em{font-style:normal;font-size:14px;color:var(--t3)}
+@media(max-width:640px){.kpis{grid-template-columns:repeat(2,1fr)}}
+
+/* ===== التبويبات ===== */
+nav{position:sticky;top:0;z-index:5;background:rgba(249,249,249,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav .wrap::-webkit-scrollbar{display:none}
+nav button{flex:none;background:none;border:0;color:var(--t2);font:inherit;font-size:16.5px;font-weight:500;padding:13px 12px;
+  border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+nav button.on{color:var(--t1);border-color:var(--gold-line)}
+section{display:none;padding:18px 0 40px}
+section.on{display:block}
+h2{font-size:20px;font-weight:600;margin-bottom:4px}
+.lead{color:var(--t2);font-size:15.5px;margin-bottom:14px}
+.mkt{font-size:15.5px;padding:9px 12px;border-radius:10px;margin-bottom:12px;border:1px solid var(--line);background:var(--card)}
+.mkt.ok{color:var(--pos)} .mkt.bad{color:var(--neg);border-color:var(--bad)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+
+/* ===== شارات الحكم ===== */
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;padding:3px 10px;border-radius:99px;
+  background:var(--card2);border:1px solid var(--line);color:var(--t1);white-space:nowrap}
+.badge i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.badge.ok i{background:var(--good)} .badge.watch i{background:var(--warn)} .badge.bad i{background:var(--bad)}
+.badge.ok::before{content:"✓";color:var(--pos)} .badge.watch::before{content:"◐";color:var(--warn-t)} .badge.bad::before{content:"✕";color:var(--neg)}
+.pos{color:var(--pos)} .neg{color:var(--neg)} .mut{color:var(--t3)}
+
+/* ===== بطاقة الإشارة ===== */
+.sig{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;border-top:3px solid var(--t3)}
+.sig.ok{border-top-color:var(--good)} .sig.watch{border-top-color:var(--warn)} .sig.bad{border-top-color:var(--bad)}
+.sig header,.stock header,.strat-card header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.sig h3,.stock h3,.strat-card h3{font-size:19px;font-weight:600}
+.code{font-size:14px;color:var(--t3)}
+.strat{color:var(--gold);font-size:15.5px;font-weight:500;margin:4px 0 10px}
+.lv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.lv div{background:var(--card2);border-radius:10px;padding:8px 10px}
+.lv small{display:block;font-size:13px;color:var(--t2)}
+.lv b{font-size:20px;font-weight:700}
+.lv em{display:block;font-style:normal;font-size:13px;color:var(--t3)}
+.lv .st b{color:var(--neg)} .lv .tg b{color:var(--pos)}
+.sig footer{margin-top:10px;font-size:14px;color:var(--t2);line-height:1.7}
+
+/* ===== مختبر المؤشرات ===== */
+.strat-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.rule{font-size:15.5px;color:var(--t2);margin:6px 0 10px}
+table.st{width:100%;border-collapse:collapse;font-size:15.5px;margin-top:8px}
+table.st th{text-align:right;font-weight:400;color:var(--t2);padding:6px 0}
+table.st td{text-align:center;padding:6px 4px;font-weight:600}
+table.st thead td{color:var(--t3);font-weight:500;font-size:14px}
+table.st tr+tr{border-top:1px solid var(--line)}
+table.st tbody tr td:last-child,table.st tr td:last-child{background:rgba(37,125,224,.06)}
+.edge{font-size:15.5px;color:var(--t2);margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+
+/* ===== الرسوم ===== */
+.chart-box{position:relative}
+svg.chart{width:100%;height:auto;display:block;direction:ltr;margin:4px 0;touch-action:pan-y}
+.grid{} svg .grid{stroke:var(--grid);stroke-width:1}
+svg .zero{stroke:var(--axis);stroke-width:1;stroke-dasharray:3 3}
+svg .ax{fill:var(--t3);font-size:14px;font-family:inherit}
+svg .oos{fill:rgba(37,125,224,.08)}
+svg .oosl{fill:var(--s1)}
+svg .line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+svg .s1{stroke:var(--s1)} svg .s2{stroke:var(--s2)} svg .s3{stroke:var(--s3)}
+svg .xh{stroke:var(--t2);stroke-width:1;opacity:0}
+svg .dot{fill:var(--s1);stroke:var(--card);stroke-width:2;opacity:0}
+svg.hov .xh,svg.hov .dot{opacity:1}
+.tip{position:absolute;pointer-events:none;background:#ffffff;border:1px solid #d8d8d8;border-radius:8px;padding:6px 9px;
+  font-size:14px;line-height:1.5;white-space:nowrap;opacity:0;transition:opacity .1s;z-index:3;box-shadow:0 6px 18px rgba(0,0,0,.14)}
+.tip.on{opacity:1}
+.tip i{display:inline-block;width:10px;height:2px;vertical-align:middle;margin-left:5px}
+.legend{display:flex;gap:14px;font-size:14px;color:var(--t2);margin:6px 0 2px}
+.legend i{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-left:5px;border-radius:2px}
+
+/* ===== الأسهم ===== */
+.stock{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.stock .px{text-align:left}
+.stock .px b{font-size:21px;display:block}
+.stock .px em{font-style:normal;font-size:14px}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
+.chips span{background:var(--card2);border-radius:8px;padding:6px 8px}
+.chips small{display:block;font-size:12.5px;color:var(--t3);line-height:1.3}
+.chips b{font-size:16.5px}
+
+/* ===== السجل الحي ===== */
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px;overflow-x:auto}
+table.tb{width:100%;border-collapse:collapse;font-size:15px}
+table.tb th,table.tb td{padding:8px 4px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+table.tb thead th{color:var(--t3);font-weight:500;font-size:14px}
+.tag{font-size:14px;padding:2px 8px;border-radius:99px;background:var(--card2)}
+.tag.pos{color:var(--pos)} .tag.neg{color:var(--neg)}
+.today{display:flex;gap:10px;margin-bottom:12px}
+.today div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px;text-align:center}
+.today b{font-size:30.5px;display:block}
+.today small{color:var(--t2);font-size:14px}
+
+/* ===== المنهجية ===== */
+.method{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
+.method h3{font-size:17.5px;margin:14px 0 4px;color:var(--gold)}
+.method h3:first-child{margin-top:0}
+.method p,.method li{font-size:16.5px;color:var(--t2)}
+.method ul{padding-right:18px}
+.empty{color:var(--t3);font-size:15.5px;text-align:center;padding:18px}
+.empty.big{background:var(--card);border:1px dashed var(--line);border-radius:var(--r);padding:28px;font-size:17.5px}
+.vals{display:flex;justify-content:space-between;gap:6px;font-size:13.5px;color:var(--t2);margin:4px 0 8px;white-space:nowrap}
+.vals i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-left:4px;vertical-align:middle}
+.vals b{color:var(--t1);font-weight:600}
+.foot{color:var(--t3);font-size:13.5px;text-align:center;padding:20px 0 30px;border-top:1px solid var(--line)}
+.tmr{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:14px;
+  border-inline-start:4px solid var(--t3);box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.tmr.ok{border-inline-start-color:var(--good)} .tmr.bad{border-inline-start-color:var(--bad)}
+.tmr small{display:block;color:var(--t2);font-size:14px}
+.tmr b{display:block;font-size:26px;font-weight:700;line-height:1.4;margin:2px 0}
+.tmr.bad b{color:var(--neg)} .tmr.ok b{color:var(--pos)}
+.tmr span{display:block;font-size:16.5px;color:var(--t2)}
+.tmr em{display:block;font-style:normal;font-size:14px;color:var(--t3);margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
+.why{font-size:15.5px;margin:8px 0 2px;padding:8px 10px;border-radius:10px;background:var(--card2);color:var(--t2)}
+.why.ok{color:var(--pos)} .why.bad{color:var(--neg)} .why.watch{color:var(--warn-t)}
+.sig,.strat-card,.stock{box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.scroll{overflow-x:auto}
+.livelink{display:inline-block;margin:2px 0 12px;padding:8px 16px;border-radius:99px;font-size:16.5px;font-weight:600;text-decoration:none;color:#fff;background:linear-gradient(135deg,#257de0,#00b894);box-shadow:0 6px 18px rgba(37,125,224,.28)}
+table.log td{white-space:normal}
+h2.sub{font-size:19px;margin:18px 0 8px}
+.srch{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;margin-bottom:10px;background:#fff}
+#ptb th,#ptb td{padding:8px 3px}#ptb td:first-child{white-space:normal;line-height:1.5}#ptb td:first-child .code{display:block}
+input.sh{width:68px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;text-align:center;background:#fff}
+.ptot{margin:6px 0 10px;font-size:16.5px}.ptot b{font-size:21px}
+td.amt{font-weight:600}
+
+/* =====================================================================
+   التصميم الكريستالي — زجاج فاتح، أوجه متلألئة، خلفية متدرجة ناعمة
+   ===================================================================== */
+:root{--gl:rgba(255,255,255,.66);--gl-line:rgba(255,255,255,.85);--gl-sh:0 10px 28px rgba(40,70,130,.09),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(120,150,200,.14);--r:20px}
+body{
+  background:
+    radial-gradient(1100px 560px at 88% -8%,rgba(37,125,224,.17),transparent 62%),
+    radial-gradient(900px 520px at -5% 6%,rgba(0,184,148,.14),transparent 58%),
+    radial-gradient(900px 640px at 55% 108%,rgba(244,114,48,.10),transparent 62%),
+    linear-gradient(180deg,#f5f9ff 0%,#f2f6fb 55%,#f8f5ff 100%);
+  background-attachment:fixed;background-color:#f5f8fd}
+/* الرأس */
+.top{background:linear-gradient(135deg,rgba(255,255,255,.80),rgba(235,244,255,.55));border-bottom:0;position:relative;
+  -webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);overflow:hidden}
+.top::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.9;
+  background:
+    linear-gradient(115deg,transparent 0 58%,rgba(37,125,224,.09) 58% 71%,transparent 71%),
+    linear-gradient(65deg,transparent 0 70%,rgba(0,184,148,.08) 70% 82%,transparent 82%),
+    linear-gradient(160deg,transparent 0 80%,rgba(244,114,48,.07) 80% 90%,transparent 90%)}
+.top::after{content:"";display:block;height:3px;position:absolute;left:0;right:0;bottom:0;
+  background:linear-gradient(90deg,#257de0,#4cc9f0,#00b894,#f4b942,#f47230,#257de0);opacity:.75}
+.top .wrap{position:relative}
+.brand h1{font-size:32px;letter-spacing:-.2px;display:flex;align-items:center;gap:10px}
+.brand h1 span{display:inline-block;width:26px;height:26px;font-size:0;flex:none;
+  background:conic-gradient(from 210deg,#257de0,#8fe3ff,#ffffff,#00b894,#f4b942,#f47230,#257de0);
+  clip-path:polygon(50% 0,100% 36%,50% 100%,0 36%);filter:drop-shadow(0 3px 6px rgba(37,125,224,.45))}
+.owner{font-size:16px}
+/* البطاقات الزجاجية */
+.kpi,.tmr,.sig,.strat-card,.stock,.panel,.method,.mkt,.empty.big,.today div{
+  position:relative;overflow:hidden;background:var(--gl);border:1px solid var(--gl-line);border-radius:var(--r);box-shadow:var(--gl-sh)}
+.kpi,.tmr{-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5)}
+.kpi::before,.tmr::before,.sig::before,.strat-card::before,.stock::before,.panel::before,.method::before{
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(118deg,rgba(255,255,255,.75) 0%,rgba(255,255,255,.18) 34%,rgba(255,255,255,0) 52%)}
+.kpi>*,.tmr>*,.sig>*,.strat-card>*,.stock>*{position:relative}
+.kpi b{letter-spacing:-.3px}
+.kpi::after{content:"";position:absolute;left:14px;right:14px;top:0;height:2px;border-radius:0 0 4px 4px;
+  background:linear-gradient(90deg,transparent,rgba(37,125,224,.55),rgba(0,184,148,.5),transparent)}
+/* شريط الحكم الملوّن في أعلى بطاقة الإشارة */
+.sig,.strat-card{border-top:1px solid var(--gl-line)}
+.sig::after,.strat-card::after{content:"";position:absolute;top:0;left:0;right:0;height:4px;background:var(--t3)}
+.sig.ok::after,.strat-card.ok::after{background:linear-gradient(90deg,#0aac23,#74e08a)}
+.sig.watch::after,.strat-card.watch::after{background:linear-gradient(90deg,#fbb315,#ffe08a)}
+.sig.bad::after,.strat-card.bad::after{background:linear-gradient(90deg,#dc3c3d,#ff9a9b)}
+.tmr{border-inline-start:0;padding:18px 20px}
+.tmr::after{content:"";position:absolute;top:0;bottom:0;right:0;width:5px;background:var(--t3)}
+.tmr.ok::after{background:linear-gradient(180deg,#0aac23,#74e08a)}
+.tmr.bad::after{background:linear-gradient(180deg,#dc3c3d,#ff9a9b)}
+.tmr b{font-size:29.5px}
+/* التبويبات */
+nav{background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);
+  border-bottom:1px solid rgba(255,255,255,.8);box-shadow:0 6px 20px rgba(40,70,130,.06)}
+nav .wrap{padding-top:8px;padding-bottom:8px;gap:6px}
+nav button{border:1px solid transparent;border-radius:99px;padding:8px 15px;font-weight:600;color:var(--t2);transition:background .15s}
+nav button.on{color:#0d3d80;background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(224,238,255,.85));
+  border-color:rgba(255,255,255,.95);box-shadow:0 4px 14px rgba(37,125,224,.18),inset 0 1px 0 #fff}
+/* الشارات والمربعات الداخلية */
+.badge{background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(240,244,250,.8));border:1px solid rgba(255,255,255,.95);
+  box-shadow:0 2px 8px rgba(40,70,130,.10),inset 0 1px 0 #fff}
+.lv div,.chips span{background:linear-gradient(180deg,rgba(255,255,255,.85),rgba(240,246,255,.6));
+  border:1px solid rgba(255,255,255,.9);box-shadow:inset 0 1px 0 #fff,0 2px 8px rgba(40,70,130,.05);border-radius:14px}
+.why{background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.85)}
+.mkt{padding:10px 14px}
+.srch,input.sh{background:rgba(255,255,255,.8);border:1px solid rgba(255,255,255,.95);box-shadow:inset 0 1px 3px rgba(40,70,130,.08),0 2px 8px rgba(40,70,130,.05);border-radius:14px}
+.srch:focus,input.sh:focus{outline:2px solid rgba(37,125,224,.35)}
+.tip{background:rgba(255,255,255,.9);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.95);border-radius:12px;box-shadow:0 10px 26px rgba(40,70,130,.2)}
+table.tb th,table.tb td{border-bottom:1px solid rgba(120,150,200,.16)}
+#live table.opt td.nm{white-space:normal;text-align:right;min-width:70px}#live table.opt small{display:block;color:var(--t3);font-size:11.5px;margin-top:2px}#live table.opt td.n{direction:ltr;unicode-bidi:isolate;text-align:center}#live table.opt th{text-align:center}#live table.opt th:first-child{text-align:right}#live table.opt{font-size:13.5px}#live .subh{margin:14px 4px 8px;font-size:17px}#live .panel .note{font-size:12.5px;color:var(--t3);margin:8px 4px}
+#live .panel,#dis .panel{overflow-x:auto}#live table.tb{font-size:14px}#live table.tb th,#live table.tb td{padding:8px 3px}#live table.tb th:first-child,#live table.tb td:first-child{white-space:normal;min-width:84px}#live table.tb thead th{font-size:12.5px}
+.kpi small,.tmr small{letter-spacing:.2px}
+h2{font-size:22.5px;letter-spacing:-.1px}
+.livelink{margin-top:12px}
+table.livetb th,table.livetb td{padding:8px 3px;font-size:14px}table.livetb td:first-child{white-space:normal;line-height:1.4}table.livetb .code{display:block}
+details.more{margin:14px 0}
+.who{margin:-2px 0 6px;font-size:14px;color:var(--t2);font-weight:600}
+.divider{grid-column:1/-1;margin:10px 0 2px;padding:8px 12px;border-radius:12px;background:rgba(200,80,80,.08);color:var(--t2);font-weight:600;font-size:14.5px;text-align:center}
+.exit{margin-top:10px;padding:10px 12px;border-radius:14px;background:rgba(120,150,200,.08)}
+.exit small{display:block;font-weight:600;color:var(--t2);margin-bottom:4px}
+.exit ul{margin:0;padding-inline-start:18px;font-size:14.5px;line-height:1.7}
+.exit li.neg{color:#b3261e;font-weight:600}.exit li.warn{color:#9a6400;font-weight:600}.exit li.pos{color:#1d7a3a}
+.exit em{display:block;font-style:normal;font-size:13.5px;color:var(--t2);margin-top:4px}
+.own{margin-top:12px;padding:10px 12px;border-radius:14px;background:rgba(214,170,60,.09);border:1px solid rgba(214,170,60,.25)}
+.own .ownh{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.own p{margin:0 0 6px;font-size:14.5px;color:var(--t2)}
+.own em{display:block;font-style:normal;font-size:13.5px;color:var(--t2);margin-top:4px}
+.gnote{color:var(--t2);font-size:14.5px;margin:0 4px 8px}
+.badge{cursor:help}.qm{display:inline-block;margin-inline-start:4px;width:17px;height:17px;line-height:17px;border-radius:50%;text-align:center;font-size:11px;font-weight:700;background:rgba(13,61,128,.1);color:#0d3d80;cursor:pointer;vertical-align:middle}
+
+.gls details.more p,.gls details.more ul{margin:0 6px 12px}.gls h3{margin-top:22px}
+
+details.more summary{cursor:pointer;padding:10px 14px;border-radius:14px;background:var(--gl);border:1px solid var(--gl-line);
+  box-shadow:var(--gl-sh);font-weight:600;color:var(--t2);list-style:none;margin-bottom:12px}
+details.more summary::-webkit-details-marker{display:none}
+.foot{border-top:1px solid rgba(120,150,200,.2)}
+@media(hover:hover){.sig,.strat-card,.stock,.kpi{transition:transform .18s,box-shadow .18s}
+  .sig:hover,.strat-card:hover,.stock:hover{transform:translateY(-2px);box-shadow:0 16px 36px rgba(40,70,130,.14),inset 0 1px 0 #fff}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .kpi,.tmr,nav,.top,.tip{background:rgba(255,255,255,.94)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dgrid label{font-size:14px;color:var(--t2);display:block}.dgrid .srch{margin:4px 0 0}
+.dres{margin:10px 0;padding:12px;border-radius:14px;background:rgba(37,125,224,.07);font-weight:600;line-height:1.7}.dres.stop{background:rgba(214,60,60,.12);color:#b42323}
+.dbtn{border:0;border-radius:14px;padding:11px 14px;font:inherit;font-weight:700;color:#fff;background:linear-gradient(135deg,#257de0,#6aa8f5);align-self:end;cursor:pointer}.dbtn.ghost{background:rgba(120,150,200,.18);color:var(--t2)}
+.mk{margin:14px 0 18px}
+.tasi{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-radius:18px;background:rgba(255,255,255,.85);border:1px solid rgba(120,150,200,.2);margin-bottom:10px}
+.tasi small{color:var(--t3);display:block;font-size:13px}.tasi .v{font-size:26px;font-weight:700}.tasi .c{font-size:17px;font-weight:700;margin-inline-start:8px}
+.tasi .c .pt{font-size:21px}.tasi .c i{font-style:normal;font-size:15px;font-weight:600}.tasi .c.pos{color:#0b8f4d}.tasi .c.neg{color:#d23b3b}.tasi .st{flex-shrink:0;white-space:nowrap}.tasi>div:first-child{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px}.tasi>div:first-child small{flex-basis:100%}
+.tex{display:flex;flex-wrap:wrap;gap:8px;margin:-2px 0 10px}.tex .ex{flex:1 1 28%;background:rgba(255,255,255,.85);border:1px solid rgba(120,150,200,.2);border-radius:14px;padding:8px 10px;text-align:center}.tex .ex small{display:block;color:var(--t3);font-size:12px}.tex .ex b{font-size:16px;direction:ltr;unicode-bidi:isolate}.tex .pos{color:#0b8f4d}.tex .neg{color:#d23b3b}
+.tasi .st{font-size:13px;padding:5px 10px;border-radius:99px}.tasi .st.bad{background:rgba(200,60,60,.1);color:#b33}.tasi .st.ok{background:#e6f6ee;color:#1d8a52}
+.mvb{background:rgba(255,255,255,.85);border:1px solid rgba(120,150,200,.2);border-radius:18px;padding:14px 12px 6px}
+.mvb h3{margin:0 4px 10px;font-size:19px}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-bottom:8px}.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;border:0;border-radius:99px;padding:8px 14px;font:inherit;font-size:15px;background:#f0f2f5;color:var(--t2)}
+.chips button.on{background:#e6f6ee;color:#1d8a52;font-weight:700}
+table.mvt{width:100%;border-collapse:collapse;display:none}table.mvt.on{display:table}
+.mvt th{font-weight:400;color:var(--t3);font-size:13px;text-align:right;padding:6px 4px}.mvt th:nth-child(n+3),.mvt td:nth-child(n+3){text-align:left}
+.mvt td{padding:10px 4px;border-top:1px solid rgba(120,150,200,.14);vertical-align:middle}
+.mvt .nm b{display:block;font-size:16px;font-weight:600}.mvt .nm small{color:var(--t3);font-size:13px}
+.mvt .px{font-weight:600;font-size:16px}.mvt .lst{font-weight:700;font-size:16px}
+.mvt .lst,.mvt .px,.tasi .c{direction:ltr;unicode-bidi:isolate}
+.rk{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#dfe3e8;color:#fff;font-size:13px;font-weight:700}
+.rk.r1{background:#f5b800}.rk.r2{background:#9fb3c8}.rk.r3{background:#d9a37f}
+.t{font-style:normal;font-size:11px;padding:2px 7px;border-radius:99px;margin-inline-start:6px}.t.me{background:#e3efff;color:#0d3d80}.t.mq{background:#e6f5ec;color:#1d6b3a}
+.mvb .note{font-size:12.5px;color:var(--t3);margin:8px 4px}
+.fc summary{list-style:none;cursor:pointer}.fc summary::-webkit-details-marker{display:none}
+.fc .brief{margin:6px 0 2px;color:var(--t2);font-size:15px}.fc .more-t{font-size:13px;color:#257de0}
+.fc details[open] .more-t{display:none}
+.labsum{background:rgba(255,255,255,.85);border:1px solid rgba(120,150,200,.2);border-radius:14px;padding:12px 14px;margin:8px 0 10px;font-size:15.5px;line-height:1.7}
+.chips.lf{margin-bottom:12px}
+.liveframe{width:100%;height:75vh;min-height:520px;border:1px solid rgba(120,150,200,.25);border-radius:18px;background:#fff;display:block}
+.rules-fold{margin-top:14px}.rules-fold>summary{cursor:pointer;list-style:none;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.85);border:1px solid rgba(120,150,200,.2);font-weight:600;color:#257de0}
+.rules-fold>summary::-webkit-details-marker{display:none}
+body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+.bnav{position:fixed;bottom:0;left:0;right:0;z-index:20;background:rgba(255,255,255,.94);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid rgba(120,150,200,.25);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+.bn-in{display:flex;max-width:760px;margin:0 auto;gap:2px}
+.bnav button{flex:1;background:none;border:0;font:inherit;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;color:#7b8794;font-size:12.5px;font-weight:600;border-radius:12px}
+.bnav button i{font-style:normal;font-size:21px;line-height:1}
+.bnav button.on{color:#0d3d80;background:rgba(224,238,255,.85)}
+.sheet{position:fixed;inset:0;z-index:15;display:none}.sheet.open{display:block}
+.sh-bg{position:absolute;inset:0;background:rgba(0,0,0,.35)}
+.sh-box{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;padding:18px 14px calc(96px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sh-item{border:0;background:#f3f5f8;border-radius:14px;padding:16px 10px;font:inherit;font-size:16.5px;font-weight:600;color:#1d2733}
+.sh-item.on{background:#e3efff;color:#0d3d80}
+</style>
+<style>
+body{padding-bottom:24px}.framed .top{display:none}
+.sm p{font-size:17px;line-height:1.8;margin:6px 0}.sm h3{margin:0 0 4px;font-size:20px}
+.sm .panel{margin-bottom:14px}.sm small{color:var(--t2);font-size:14px}
+.tag{display:inline-block;border-radius:99px;padding:3px 12px;font-size:14px;font-weight:600;background:var(--card2)}
+.tag.bad{background:#fde4e4;color:#9b1c1c}.tag.ok{background:#dcf5e3;color:#0b5d22}.tag.mid{background:#fff3d6;color:#7a4b00}
+.hd{display:flex;justify-content:space-between;align-items:start;gap:10px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:10px 0}
+.two label{font-size:14px;color:var(--t2)}.two input,.two select{width:100%;margin:4px 0 0;font-size:16px;min-height:44px}
+.rm{background:none;border:0;color:var(--neg);font:inherit;font-size:14px;min-height:44px;padding:0 6px}
+.chips2{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.chips2 button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:#fff;color:var(--t1)}
+.chips2 button[aria-pressed=true]{background:#e3efff;color:#0d3d80;border-color:#0d3d80}
+#all{max-height:70vh;overflow-y:auto}.li{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.li:first-child{border:0}.px2{text-align:left;line-height:1.4}.pls{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:20px;color:#0d3d80}.pls:disabled{color:var(--pos);background:#dcf5e3}
+.big2{font-size:24px;font-weight:700}
+</style></head><body>
+<div class="top"><div class="wrap"><div class="brand"><div><h1>ملخصي <span>◆</span></h1></div>
+<div class="asof">أسعار إغلاق<b><bdi>2026-12-24</bdi></b></div></div>
+<a class="livelink" href="index.html" target="_top">← المختبر الكامل</a></div></div>
+<main class="wrap sm" style="padding-top:16px">
+<div class="panel"><h3>الخلاصة</h3>
+<p>السوق: <b>هابط</b>. 21% من الأسهم النقية فوق متوسط 50 يومًا.</p>
+<p>قواعد الفريق: 0 ناجحة من 5.</p><p>مؤشرات الموقع: 0 معتمدة من 27.</p></div>
+<h2 class="sub">أسهمي</h2>
+<p class="lead">تبقى قائمتك وكمياتك في هذا الجهاز فقط، ولا يراها أحد من زوار الموقع.</p>
+<p id="warn" class="lead" hidden>المتصفح يمنع الحفظ، فستختفي القائمة عند إغلاق الصفحة.</p>
+<form id="add"><input class="srch" id="code" list="list" placeholder="اسم السهم أو رمزه" aria-label="اسم السهم أو رمزه" autocomplete="off"><button class="dbtn">أضف السهم</button></form>
+<datalist id="list"></datalist><p id="msg" role="status"></p><div class="chips2" id="quick"></div><div id="mine"></div>
+<h2 class="sub">سهم جديد يستحق الدخول</h2>
+<p class="lead">يظهر هنا فقط سهم من القائمة النقية المحفوظة في الموقع (المقاصد 2024)، سائل، وأعطته قاعدة ناجحة إشارة دخول.</p>
+<div class="panel"><p><b>لا يوجد سهم جديد يستحق الدخول اليوم.</b></p><p>السبب: لم تنجح أي قاعدة في الاختبار بعد. حين يتغير ذلك يظهر السهم هنا.</p></div>
+<h2 class="sub">القائمة العامة</h2>
+<p class="lead">كل أسهم القائمة النقية المحفوظة في الموقع، الأقوى اتجاهًا ثم الأكثر سيولة أولًا. الاتجاه يصف السعر فقط: صاعد يعني فوق متوسطي 50 و200 يوم، وليس توصية بالشراء.</p>
+<input class="srch" id="gq2" type="search" placeholder="ابحث في القائمة" aria-label="ابحث في القائمة">
+<div class="chips2" id="kinds"><button type="button" data-k="all" aria-pressed="true">الكل</button><button type="button" data-k="ok" aria-pressed="false">صاعد</button><button type="button" data-k="mid" aria-pressed="false">مختلط</button><button type="button" data-k="bad" aria-pressed="false">هابط</button><button type="button" data-k="sig" aria-pressed="false">عليه إشارة</button></div>
+<p class="lead" id="cnt" role="status"></p><div class="panel" id="all"></div>
+<h2 class="sub">لو اشتريت بمبلغ محدد</h2><div class="panel"><div class="two">
+<label>السهم<input class="srch" id="cs" list="list" value="2200" autocomplete="off"></label>
+<label>المبلغ بالريال<input class="srch" id="ca" type="number" inputmode="decimal" min="0" value="5000"></label></div><div id="cout" aria-live="polite"></div></div>
+<div class="foot">معلومات من أسعار الإغلاق، وليست توصية بالشراء أو البيع. راجع القائمة النقية من مصدرها قبل الشراء.</div></main>
+<script type="application/json" id="d">{"day": "2026-12-24", "stocks": {"1120": {"n": "الراجحي", "pure": false, "scan": false, "day": "2026-12-24", "px": 58.95, "chg": 0.0, "chg20": -0.0256, "s50": 60.8, "s200": 64.1, "lo": 58.3, "hi": 61.75, "stop": 57.43, "val": 218.1}, "1150": {"n": "الإنماء", "pure": false, "scan": false, "day": "2026-12-24", "px": 20.95, "chg": 0.0, "chg20": -0.0178, "s50": 21.49, "s200": 23.24, "lo": 20.47, "hi": 21.74, "stop": 20.37, "val": 67.1}, "1182": {"n": "أملاك", "pure": true, "scan": true, "day": "2026-12-24", "px": 7.15, "chg": 0.0014, "chg20": -0.0259, "s50": 7.65, "s200": 8.5, "lo": 7.02, "hi": 7.42, "stop": 6.9, "val": 1.3}, "1183": {"n": "سهل", "pure": true, "scan": true, "day": "2026-12-24", "px": 11.17, "chg": 0.0036, "chg20": -0.0453, "s50": 11.82, "s200": 13.76, "lo": 11.05, "hi": 12.72, "stop": 10.36, "val": 0.3}, "1210": {"n": "بي سي آي", "pure": true, "scan": true, "day": "2026-12-24", "px": 27.16, "chg": 0.0097, "chg20": 0.1499, "s50": 24.28, "s200": 24.42, "lo": 23.5, "hi": 28.0, "stop": 25.72, "val": 1.8}, "1212": {"n": "أسترا الصناعية", "pure": true, "scan": true, "day": "2026-12-24", "px": 105.0, "chg": -0.0251, "chg20": -0.0305, "s50": 111.56, "s200": 128.58, "lo": 105.6, "hi": 112.4, "stop": 99.23, "val": 8.4}, "1214": {"n": "شاكر", "pure": true, "scan": true, "day": "2026-12-24", "px": 8.26, "chg": 0.0024, "chg20": 0.0049, "s50": 8.55, "s200": 12.41, "lo": 8.13, "hi": 9.1, "stop": 7.75, "val": 6.7}, "1301": {"n": "أسلاك", "pure": true, "scan": true, "day": "2026-12-24", "px": 15.31, "chg": -0.0007, "chg20": -0.0479, "s50": 16.25, "s200": 16.85, "lo": 15.0, "hi": 16.86, "stop": 14.55, "val": 0.9}, "1302": {"n": "بوان", "pure": true, "scan": true, "day": "2026-12-24", "px": 21.7, "chg": -0.0028, "chg20": -0.0159, "s50": 24.45, "s200": 35.93, "lo": 21.42, "hi": 24.33, "stop": 20.23, "val": 16.3}, "1303": {"n": "الصناعات الكهربائية", "pure": true, "scan": true, "day": "2026-12-24", "px": 9.19, "chg": 0.0044, "chg20": -0.1078, "s50": 10.37, "s200": 14.18, "lo": 9.07, "hi": 10.82, "stop": 8.54, "val": 42.2}, "1321": {"n": "أنابيب الشرق", "pure": true, "scan": true, "day": "2026-12-24", "px": 146.7, "chg": 0.0048, "chg20": -0.0227, "s50": 154.96, "s200": 179.52, "lo": 141.9, "hi": 168.1, "stop": 136.75, "val": 26.1}, "1322": {"n": "أماك", "pure": true, "scan": true, "day": "2026-12-24", "px": 57.9, "chg": 0.0026, "chg20": -0.0203, "s50": 60.64, "s200": 74.72, "lo": 57.5, "hi": 63.6, "stop": 54.11, "val": 9.8}, "1810": {"n": "سيرا", "pure": true, "scan": true, "day": "2026-12-24", "px": 17.63, "chg": -0.0211, "chg20": -0.004, "s50": 17.66, "s200": 20.77, "lo": 17.41, "hi": 18.8, "stop": 16.57, "val": 6.5}, "1820": {"n": "بان", "pure": true, "scan": true, "day": "2026-12-24", "px": 1.58, "chg": 0.0064, "chg20": -0.0482, "s50": 1.65, "s200": 1.87, "lo": 1.55, "hi": 1.73, "stop": 1.48, "val": 4.6}, "1830": {"n": "لجام للرياضة", "pure": true, "scan": true, "day": "2026-12-24", "px": 76.0, "chg": -0.0143, "chg20": -0.06, "s50": 79.09, "s200": 78.67, "lo": 75.0, "hi": 82.65, "stop": 72.17, "val": 3.5}, "1831": {"n": "مهارة", "pure": true, "scan": true, "day": "2026-12-24", "px": 3.03, "chg": 0.01, "chg20": -0.0531, "s50": 3.3, "s200": 4.37, "lo": 2.95, "hi": 3.26, "stop": 2.88, "val": 17.4}, "1832": {"n": "صدر", "pure": true, "scan": true, "day": "2026-12-24", "px": 1.98, "chg": 0.0206, "chg20": -0.0388, "s50": 2.09, "s200": 2.45, "lo": 1.91, "hi": 2.25, "stop": 1.87, "val": 4.3}, "1833": {"n": "الموارد", "pure": true, "scan": true, "day": "2026-12-24", "px": 79.4, "chg": 0.0051, "chg20": -0.0317, "s50": 83.31, "s200": 91.57, "lo": 78.9, "hi": 85.0, "stop": 76.23, "val": 2.7}, "1834": {"n": "سماسكو", "pure": true, "scan": true, "day": "2026-12-24", "px": 3.96, "chg": 0.0051, "chg20": -0.0549, "s50": 4.48, "s200": 5.39, "lo": 3.89, "hi": 4.34, "stop": 3.77, "val": 4.6}, "1835": {"n": "تمكين", "pure": true, "scan": true, "day": "2026-12-24", "px": 34.14, "chg": 0.0071, "chg20": -0.0144, "s50": 36.55, "s200": 42.93, "lo": 33.72, "hi": 36.34, "stop": 32.67, "val": 1.1}, "2001": {"n": "كيمانول", "pure": true, "scan": true, "day": "2026-12-24", "px": 18.26, "chg": 0.0105, "chg20": -0.043, "s50": 20.83, "s200": 16.52, "lo": 17.85, "hi": 21.7, "stop": 16.95, "val": 1.8}, "2010": {"n": "سابك", "pure": false, "scan": false, "day": "2026-12-24", "px": 48.38, "chg": -0.0058, "chg20": 0.0079, "s50": 47.73, "s200": 51.55, "lo": 47.42, "hi": 49.88, "stop": 46.87, "val": 44.2}, "2020": {"n": "سابك للمغذيات الزراعية", "pure": true, "scan": true, "day": "2026-12-24", "px": 109.0, "chg": 0.0046, "chg20": -0.0242, "s50": 112.74, "s200": 124.76, "lo": 107.6, "hi": 115.8, "stop": 104.86, "val": 40.0}, "2030": {"n": "المصافي", "pure": true, "scan": true, "day": "2026-12-24", "px": 43.7, "chg": 0.0041, "chg20": -0.0496, "s50": 46.59, "s200": 48.43, "lo": 43.2, "hi": 47.5, "stop": 41.9, "val": 2.6}, "2040": {"n": "الخزف السعودي", "pure": true, "scan": true, "day": "2026-12-24", "px": 19.0, "chg": -0.0068, "chg20": -0.015, "s50": 19.63, "s200": 24.1, "lo": 18.19, "hi": 20.36, "stop": 17.97, "val": 6.0}, "2080": {"n": "الغاز", "pure": true, "scan": true, "day": "2026-12-24", "px": 62.6, "chg": -0.0032, "chg20": 0.0539, "s50": 60.4, "s200": 67.61, "lo": 58.6, "hi": 65.5, "stop": 59.28, "val": 12.5}, "2081": {"n": "الخريف", "pure": true, "scan": true, "day": "2026-12-24", "px": 74.9, "chg": -0.0027, "chg20": -0.0335, "s50": 79.29, "s200": 101.74, "lo": 74.0, "hi": 81.75, "stop": 71.72, "val": 2.9}, "2082": {"n": "أكوا", "pure": false, "scan": false, "day": "2026-12-24", "px": 168.1, "chg": -0.0094, "chg20": 0.0572, "s50": 162.58, "s200": 176.6, "lo": 158.5, "hi": 174.7, "stop": 160.77, "val": 40.4}, "2083": {"n": "مرافق", "pure": true, "scan": true, "day": "2026-12-24", "px": 48.08, "chg": -0.0033, "chg20": 0.0684, "s50": 45.25, "s200": 39.7, "lo": 44.6, "hi": 49.8, "stop": 45.63, "val": 13.2}, "2090": {"n": "جبسكو", "pure": true, "scan": true, "day": "2026-12-24", "px": 10.07, "chg": -0.0079, "chg20": 0.0172, "s50": 10.19, "s200": 13.02, "lo": 9.74, "hi": 11.44, "stop": 9.3, "val": 1.4}, "2100": {"n": "وفرة", "pure": true, "scan": true, "day": "2026-12-24", "px": 17.08, "chg": -0.0064, "chg20": 0.0364, "s50": 16.6, "s200": 19.82, "lo": 15.1, "hi": 17.2, "stop": 15.79, "val": 2.2}, "2110": {"n": "الكابلات السعودية", "pure": true, "scan": true, "day": "2026-12-24", "px": 185.1, "chg": -0.0384, "chg20": -0.0698, "s50": 183.31, "s200": 170.97, "lo": 180.0, "hi": 222.2, "stop": 169.81, "val": 4.7}, "2120": {"n": "متطورة", "pure": true, "scan": true, "day": "2026-12-24", "px": 11.8, "chg": 0.0068, "chg20": -0.0224, "s50": 12.41, "s200": 15.21, "lo": 11.54, "hi": 12.7, "stop": 11.25, "val": 1.1}, "2130": {"n": "صدق", "pure": true, "scan": true, "day": "2026-12-24", "px": 14.71, "chg": 0.0103, "chg20": -0.0074, "s50": 14.97, "s200": 14.58, "lo": 14.38, "hi": 16.07, "stop": 13.6, "val": 6.1}, "2150": {"n": "زجاج", "pure": true, "scan": true, "day": "2026-12-24", "px": 35.84, "chg": 0.0039, "chg20": 0.0034, "s50": 36.08, "s200": 35.85, "lo": 35.0, "hi": 38.92, "stop": 34.38, "val": 5.1}, "2160": {"n": "أميانتيت", "pure": true, "scan": true, "day": "2026-12-24", "px": 8.49, "chg": 0.0168, "chg20": -0.0196, "s50": 9.06, "s200": 12.25, "lo": 8.05, "hi": 9.34, "stop": 7.94, "val": 1.7}, "2170": {"n": "اللجين", "pure": true, "scan": true, "day": "2026-12-24", "px": 21.32, "chg": 0.0047, "chg20": -0.0088, "s50": 22.92, "s200": 26.0, "lo": 20.72, "hi": 22.86, "stop": 20.31, "val": 4.9}, "2180": {"n": "فيبكو", "pure": true, "scan": true, "day": "2026-12-24", "px": 32.3, "chg": -0.0086, "chg20": -0.0787, "s50": 35.69, "s200": 32.59, "lo": 31.46, "hi": 35.9, "stop": 30.44, "val": 1.0}, "2200": {"n": "أنابيب", "pure": true, "scan": true, "day": "2026-12-24", "px": 4.83, "chg": -0.0163, "chg20": 0.0569, "s50": 4.65, "s200": 5.08, "lo": 4.37, "hi": 5.29, "stop": 4.52, "val": 21.0}, "2210": {"n": "نماء للكيماويات", "pure": true, "scan": true, "day": "2026-04-29", "px": 18.74, "chg": -0.0132, "chg20": -0.0695, "s50": 20.55, "s200": 23.92, "lo": 18.9, "hi": 20.79, "stop": 17.51, "val": 1.8}, "2220": {"n": "معدنية", "pure": true, "scan": true, "day": "2026-12-24", "px": 8.7, "chg": 0.0187, "chg20": 0.014, "s50": 8.94, "s200": 11.17, "lo": 8.31, "hi": 9.47, "stop": 8.1, "val": 1.3}, "2222": {"n": "أرامكو السعودية", "pure": true, "scan": true, "day": "2026-12-24", "px": 26.28, "chg": -0.0008, "chg20": -0.0038, "s50": 26.07, "s200": 25.97, "lo": 25.82, "hi": 27.0, "stop": 25.79, "val": 155.5}, "2223": {"n": "لوبريف", "pure": true, "scan": true, "day": "2026-12-24", "px": 104.3, "chg": -0.001, "chg20": 0.0337, "s50": 108.31, "s200": 116.21, "lo": 99.75, "hi": 109.2, "stop": 99.4, "val": 20.4}, "2230": {"n": "الكيميائية", "pure": true, "scan": true, "day": "2026-12-24", "px": 5.81, "chg": -0.0034, "chg20": -0.0475, "s50": 6.16, "s200": 7.51, "lo": 5.73, "hi": 6.41, "stop": 5.49, "val": 13.4}, "2240": {"n": "صناعات", "pure": true, "scan": true, "day": "2026-12-24", "px": 19.98, "chg": 0.0395, "chg20": -0.0301, "s50": 22.13, "s200": 29.5, "lo": 18.74, "hi": 22.0, "stop": 18.71, "val": 5.3}, "2250": {"n": "المجموعة السعودية", "pure": true, "scan": true, "day": "2026-12-24", "px": 11.39, "chg": -0.0104, "chg20": -0.0587, "s50": 12.15, "s200": 12.83, "lo": 11.38, "hi": 12.75, "stop": 10.88, "val": 4.1}, "2270": {"n": "سدافكو", "pure": true, "scan": true, "day": "2026-12-24", "px": 187.9, "chg": -0.0037, "chg20": 0.008, "s50": 183.64, "s200": 198.79, "lo": 185.2, "hi": 198.8, "stop": 179.55, "val": 4.3}, "2280": {"n": "المراعي", "pure": true, "scan": true, "day": "2026-12-24", "px": 40.3, "chg": -0.0089, "chg20": -0.018, "s50": 42.34, "s200": 44.18, "lo": 40.12, "hi": 43.74, "stop": 38.54, "val": 23.7}, "2281": {"n": "تنمية", "pure": true, "scan": true, "day": "2026-12-24", "px": 49.26, "chg": 0.0033, "chg20": 0.0454, "s50": 49.27, "s200": 56.14, "lo": 46.4, "hi": 56.55, "stop": 45.77, "val": 4.2}, "2282": {"n": "نقي", "pure": true, "scan": true, "day": "2026-12-24", "px": 58.0, "chg": 0.0069, "chg20": -0.0638, "s50": 60.32, "s200": 56.06, "lo": 56.5, "hi": 62.25, "stop": 55.55, "val": 1.0}, "2285": {"n": "المطاحن العربية", "pure": true, "scan": true, "day": "2026-12-24", "px": 38.3, "chg": 0.0074, "chg20": -0.0328, "s50": 39.02, "s200": 41.65, "lo": 37.62, "hi": 40.66, "stop": 36.9, "val": 1.9}, "2286": {"n": "المطاحن الرابعة", "pure": true, "scan": true, "day": "2026-12-24", "px": 3.69, "chg": -0.0054, "chg20": -0.0465, "s50": 3.79, "s200": 3.87, "lo": 3.68, "hi": 3.91, "stop": 3.59, "val": 1.2}, "2287": {"n": "إنتاج", "pure": true, "scan": true, "day": "2026-12-24", "px": 17.1, "chg": 0.0018, "chg20": -0.0604, "s50": 18.73, "s200": 23.04, "lo": 16.88, "hi": 20.85, "stop": 15.81, "val": 5.2}, "2290": {"n": "ينساب", "pure": true, "scan": true, "day": "2026-12-24", "px": 30.48, "chg": -0.011, "chg20": 0.0007, "s50": 31.16, "s200": 31.56, "lo": 30.0, "hi": 32.12, "stop": 29.0, "val": 10.7}, "2310": {"n": "سيكيم العالمية", "pure": true, "scan": true, "day": "2026-12-24", "px": 11.02, "chg": -0.0054, "chg20": -0.0661, "s50": 11.59, "s200": 13.51, "lo": 10.96, "hi": 12.1, "stop": 10.56, "val": 10.5}, "2320": {"n": "البابطين", "pure": true, "scan": true, "day": "2026-12-24", "px": 48.16, "chg": 0.0054, "chg20": -0.0501, "s50": 49.18, "s200": 58.95, "lo": 45.9, "hi": 54.4, "stop": 45.43, "val": 22.3}, "2330": {"n": "المتقدمة", "pure": true, "scan": true, "day": "2026-12-24", "px": 22.42, "chg": 0.0145, "chg20": -0.0141, "s50": 23.32, "s200": 24.11, "lo": 21.68, "hi": 24.95, "stop": 21.18, "val": 9.7}, "2340": {"n": "ارتيكس", "pure": true, "scan": true, "day": "2026-12-24", "px": 7.93, "chg": 0.0154, "chg20": -0.0306, "s50": 8.5, "s200": 10.27, "lo": 7.75, "hi": 8.73, "stop": 7.35, "val": 0.6}, "2350": {"n": "كيان السعودية", "pure": true, "scan": true, "day": "2026-12-24", "px": 4.9, "chg": -0.0081, "chg20": -0.0041, "s50": 4.92, "s200": 5.2, "lo": 4.78, "hi": 5.19, "stop": 4.69, "val": 12.2}, "2360": {"n": "الفخارية", "pure": true, "scan": true, "day": "2026-12-24", "px": 34.66, "chg": 0.0135, "chg20": -0.1538, "s50": 43.14, "s200": 52.75, "lo": 33.56, "hi": 43.3, "stop": 31.43, "val": 2.0}, "2370": {"n": "مسك", "pure": true, "scan": true, "day": "2026-12-24", "px": 25.18, "chg": 0.0108, "chg20": -0.1231, "s50": 28.29, "s200": 29.47, "lo": 24.72, "hi": 29.88, "stop": 23.34, "val": 6.8}, "2381": {"n": "الحفر العربية", "pure": true, "scan": true, "day": "2026-12-24", "px": 90.85, "chg": -0.0022, "chg20": -0.0194, "s50": 94.31, "s200": 90.55, "lo": 88.4, "hi": 97.2, "stop": 85.48, "val": 10.9}, "3002": {"n": "أسمنت نجران", "pure": true, "scan": true, "day": "2026-12-24", "px": 4.51, "chg": 0.0022, "chg20": -0.0962, "s50": 5.0, "s200": 5.59, "lo": 4.44, "hi": 5.02, "stop": 4.3, "val": 2.1}, "3003": {"n": "أسمنت المدينة", "pure": true, "scan": true, "day": "2026-12-24", "px": 9.83, "chg": 0.0082, "chg20": 0.0092, "s50": 9.81, "s200": 10.57, "lo": 9.61, "hi": 10.06, "stop": 9.54, "val": 1.4}, "3004": {"n": "أسمنت الشمالية", "pure": true, "scan": true, "day": "2026-12-24", "px": 6.05, "chg": 0.0033, "chg20": -0.0179, "s50": 6.2, "s200": 6.49, "lo": 6.02, "hi": 6.32, "stop": 5.89, "val": 0.5}, "3005": {"n": "أسمنت أم القرى", "pure": true, "scan": true, "day": "2026-12-24", "px": 8.13, "chg": -0.0145, "chg20": -0.0896, "s50": 9.21, "s200": 11.82, "lo": 8.18, "hi": 9.05, "stop": 7.77, "val": 1.1}, "3007": {"n": "الواحة", "pure": true, "scan": true, "day": "2026-12-24", "px": 2.6, "chg": 0.0359, "chg20": 0.0788, "s50": 2.48, "s200": 2.57, "lo": 2.35, "hi": 2.69, "stop": 2.42, "val": 5.4}, "3010": {"n": "أسمنت العربية", "pure": true, "scan": true, "day": "2026-12-24", "px": 16.64, "chg": 0.0103, "chg20": -0.0303, "s50": 17.76, "s200": 20.85, "lo": 16.44, "hi": 17.77, "stop": 16.1, "val": 3.2}, "3020": {"n": "أسمنت اليمامة", "pure": true, "scan": true, "day": "2026-12-24", "px": 17.82, "chg": -0.0089, "chg20": -0.0347, "s50": 19.2, "s200": 22.7, "lo": 17.74, "hi": 19.67, "stop": 17.01, "val": 5.9}, "3030": {"n": "أسمنت السعودية", "pure": true, "scan": true, "day": "2026-12-24", "px": 23.17, "chg": -0.0013, "chg20": -0.0293, "s50": 24.42, "s200": 28.68, "lo": 23.12, "hi": 24.86, "stop": 22.5, "val": 2.8}, "3040": {"n": "أسمنت القصيم", "pure": true, "scan": true, "day": "2026-12-24", "px": 43.64, "chg": 0.0009, "chg20": 0.0009, "s50": 43.44, "s200": 43.18, "lo": 43.06, "hi": 45.5, "stop": 42.6, "val": 3.7}, "3080": {"n": "أسمنت الشرقية", "pure": true, "scan": true, "day": "2026-12-24", "px": 23.21, "chg": -0.006, "chg20": -0.0085, "s50": 23.5, "s200": 24.03, "lo": 23.02, "hi": 25.48, "stop": 22.04, "val": 1.4}, "3090": {"n": "أسمنت تبوك", "pure": true, "scan": true, "day": "2026-12-24", "px": 5.04, "chg": 0.002, "chg20": -0.0684, "s50": 5.56, "s200": 7.15, "lo": 4.99, "hi": 5.58, "stop": 4.81, "val": 0.6}, "4001": {"n": "أسواق ع العثيم", "pure": true, "scan": true, "day": "2026-12-24", "px": 3.41, "chg": 0.0, "chg20": -0.0501, "s50": 3.78, "s200": 5.04, "lo": 3.41, "hi": 3.84, "stop": 3.26, "val": 3.2}, "4004": {"n": "دلة الصحية", "pure": true, "scan": true, "day": "2026-12-24", "px": 55.6, "chg": 0.0045, "chg20": -0.0203, "s50": 59.38, "s200": 82.15, "lo": 54.4, "hi": 59.4, "stop": 52.1, "val": 6.0}, "4008": {"n": "ساكو", "pure": true, "scan": true, "day": "2026-12-24", "px": 13.14, "chg": 0.0069, "chg20": -0.0938, "s50": 14.6, "s200": 20.42, "lo": 13.0, "hi": 14.98, "stop": 12.28, "val": 0.8}, "4011": {"n": "لازوردي", "pure": true, "scan": true, "day": "2026-12-24", "px": 7.32, "chg": 0.0041, "chg20": -0.1062, "s50": 8.0, "s200": 10.19, "lo": 7.23, "hi": 8.36, "stop": 6.92, "val": 0.5}, "4012": {"n": "الأصيل", "pure": true, "scan": true, "day": "2026-12-24", "px": 3.1, "chg": -0.0032, "chg20": -0.0032, "s50": 3.14, "s200": 3.42, "lo": 3.0, "hi": 3.19, "stop": 2.99, "val": 0.6}, "4013": {"n": "سليمان الحبيب", "pure": true, "scan": true, "day": "2026-12-24", "px": 198.2, "chg": 0.001, "chg20": -0.0355, "s50": 210.89, "s200": 223.55, "lo": 197.0, "hi": 213.0, "stop": 190.01, "val": 29.7}, "4014": {"n": "دار المعدات", "pure": true, "scan": true, "day": "2026-12-24", "px": 25.42, "chg": 0.0079, "chg20": -0.0451, "s50": 26.6, "s200": 28.18, "lo": 24.95, "hi": 28.38, "stop": 24.13, "val": 1.7}, "4016": {"n": "أفالون فارما", "pure": true, "scan": true, "day": "2026-12-24", "px": 61.45, "chg": 0.0149, "chg20": -0.0443, "s50": 62.63, "s200": 60.66, "lo": 59.3, "hi": 66.05, "stop": 58.71, "val": 1.5}, "4030": {"n": "البحري", "pure": true, "scan": true, "day": "2026-12-24", "px": 34.96, "chg": 0.0011, "chg20": 0.0058, "s50": 35.32, "s200": 32.77, "lo": 34.0, "hi": 37.14, "stop": 33.78, "val": 39.8}, "4031": {"n": "الخدمات الأرضية", "pure": true, "scan": true, "day": "2026-12-24", "px": 18.76, "chg": 0.0021, "chg20": -0.0639, "s50": 19.62, "s200": 25.59, "lo": 18.62, "hi": 21.69, "stop": 17.68, "val": 4.1}, "4040": {"n": "سابتكو", "pure": true, "scan": true, "day": "2026-12-24", "px": 9.15, "chg": -0.0161, "chg20": -0.0348, "s50": 9.66, "s200": 10.67, "lo": 8.77, "hi": 9.95, "stop": 8.62, "val": 2.9}, "4050": {"n": "ساسكو", "pure": true, "scan": true, "day": "2026-12-24", "px": 30.24, "chg": 0.0093, "chg20": -0.1158, "s50": 35.08, "s200": 43.24, "lo": 29.88, "hi": 35.9, "stop": 28.05, "val": 5.6}, "4051": {"n": "باعظيم", "pure": true, "scan": true, "day": "2026-12-24", "px": 4.44, "chg": 0.0, "chg20": -0.0731, "s50": 4.74, "s200": 5.25, "lo": 4.33, "hi": 4.9, "stop": 4.21, "val": 0.6}, "4061": {"n": "أنعام القابضة", "pure": true, "scan": true, "day": "2026-12-24", "px": 12.86, "chg": -0.013, "chg20": 0.2236, "s50": 10.86, "s200": 11.28, "lo": 10.16, "hi": 13.21, "stop": 11.87, "val": 8.6}, "4071": {"n": "العربية", "pure": true, "scan": true, "day": "2026-12-24", "px": 40.4, "chg": -0.0064, "chg20": -0.034, "s50": 43.39, "s200": 75.54, "lo": 39.76, "hi": 47.58, "stop": 37.52, "val": 9.0}, "4080": {"n": "سناد القابضة", "pure": true, "scan": true, "day": "2026-12-24", "px": 6.33, "chg": 0.008, "chg20": -0.0291, "s50": 6.69, "s200": 8.02, "lo": 6.1, "hi": 6.79, "stop": 5.94, "val": 0.7}, "4081": {"n": "النايفات", "pure": true, "scan": true, "day": "2026-12-24", "px": 8.06, "chg": -0.0012, "chg20": -0.0049, "s50": 8.44, "s200": 9.56, "lo": 8.04, "hi": 8.48, "stop": 7.78, "val": 0.6}, "4082": {"n": "مرنة", "pure": true, "scan": true, "day": "2026-12-24", "px": 7.39, "chg": -0.0014, "chg20": -0.0147, "s50": 7.49, "s200": 8.03, "lo": 7.26, "hi": 7.97, "stop": 6.84, "val": 0.4}, "4083": {"n": "تسهيل", "pure": true, "scan": true, "day": "2026-12-24", "px": 20.44, "chg": -0.0058, "chg20": -0.0709, "s50": 20.59, "s200": 32.07, "lo": 20.07, "hi": 22.5, "stop": 19.14, "val": 8.4}, "4090": {"n": "طيبة", "pure": true, "scan": true, "day": "2026-12-24", "px": 15.3, "chg": 0.002, "chg20": -0.0261, "s50": 16.16, "s200": 18.32, "lo": 15.04, "hi": 16.58, "stop": 14.58, "val": 1.5}, "4100": {"n": "مكة", "pure": true, "scan": true, "day": "2026-12-24", "px": 62.4, "chg": -0.0095, "chg20": -0.04, "s50": 65.63, "s200": 77.95, "lo": 61.25, "hi": 68.85, "stop": 58.7, "val": 35.2}, "4110": {"n": "باتك", "pure": true, "scan": true, "day": "2026-12-24", "px": 1.45, "chg": 0.0284, "chg20": -0.0645, "s50": 1.57, "s200": 1.94, "lo": 1.39, "hi": 1.6, "stop": 1.37, "val": 7.4}, "4130": {"n": "درب السعودية", "pure": true, "scan": true, "day": "2026-12-24", "px": 2.03, "chg": 0.0973, "chg20": 0.1154, "s50": 1.85, "s200": 2.06, "lo": 1.8, "hi": 1.96, "stop": 1.89, "val": 11.8}, "4140": {"n": "صادرات", "pure": true, "scan": true, "day": "2026-12-24", "px": 1.75, "chg": 0.0355, "chg20": -0.0223, "s50": 1.85, "s200": 2.2, "lo": 1.67, "hi": 1.94, "stop": 1.64, "val": 2.2}, "4142": {"n": "كابلات الرياض", "pure": true, "scan": true, "day": "2026-12-24", "px": 91.65, "chg": -0.0087, "chg20": -0.0789, "s50": 99.04, "s200": 108.47, "lo": 89.55, "hi": 106.0, "stop": 85.97, "val": 21.1}, "4143": {"n": "تالكو", "pure": true, "scan": true, "day": "2026-12-24", "px": 28.0, "chg": 0.0152, "chg20": -0.0331, "s50": 29.7, "s200": 32.19, "lo": 27.12, "hi": 31.0, "stop": 26.73, "val": 0.7}, "4144": {"n": "رؤوم", "pure": true, "scan": true, "day": "2026-12-24", "px": 58.0, "chg": -0.0252, "chg20": -0.3295, "s50": 74.44, "s200": 72.4, "lo": 58.0, "hi": 91.5, "stop": 48.93, "val": 63.6}, "4145": {"n": "العبيكان للزجاج", "pure": true, "scan": true, "day": "2026-12-24", "px": 23.98, "chg": -0.005, "chg20": -0.0408, "s50": 23.39, "s200": 24.28, "lo": 22.99, "hi": 25.5, "stop": 22.61, "val": 0.9}, "4150": {"n": "التعمير", "pure": true, "scan": true, "day": "2026-12-24", "px": 14.43, "chg": -0.021, "chg20": -0.0569, "s50": 15.22, "s200": 16.69, "lo": 14.29, "hi": 15.95, "stop": 13.68, "val": 2.6}, "4160": {"n": "ثمار", "pure": true, "scan": true, "day": "2026-12-24", "px": 25.04, "chg": 0.0138, "chg20": -0.0048, "s50": 26.92, "s200": 32.56, "lo": 23.91, "hi": 27.0, "stop": 23.1, "val": 1.4}, "4161": {"n": "بن داود", "pure": true, "scan": true, "day": "2026-12-24", "px": 3.99, "chg": -0.0099, "chg20": -0.0152, "s50": 4.24, "s200": 4.59, "lo": 3.94, "hi": 4.34, "stop": 3.75, "val": 1.6}, "4162": {"n": "المنجم", "pure": true, "scan": true, "day": "2026-12-24", "px": 50.2, "chg": 0.008, "chg20": 0.0385, "s50": 50.13, "s200": 55.14, "lo": 48.2, "hi": 50.75, "stop": 48.13, "val": 6.2}, "4163": {"n": "الدواء", "pure": true, "scan": true, "day": "2026-12-24", "px": 35.58, "chg": 0.0006, "chg20": -0.0627, "s50": 36.65, "s200": 40.88, "lo": 35.06, "hi": 38.94, "stop": 34.17, "val": 1.4}, "4164": {"n": "النهدي", "pure": true, "scan": true, "day": "2026-12-24", "px": 90.55, "chg": 0.0284, "chg20": 0.036, "s50": 89.51, "s200": 93.33, "lo": 85.05, "hi": 91.4, "stop": 86.81, "val": 7.8}, "4165": {"n": "الماجد", "pure": true, "scan": true, "day": "2026-12-24", "px": 132.0, "chg": 0.0, "chg20": 0.0776, "s50": 121.34, "s200": 130.91, "lo": 117.8, "hi": 132.9, "stop": 125.88, "val": 3.3}, "4170": {"n": "شمس", "pure": true, "scan": true, "day": "2026-12-24", "px": 10.34, "chg": 0.0248, "chg20": 0.0117, "s50": 10.44, "s200": 13.84, "lo": 9.34, "hi": 10.6, "stop": 9.65, "val": 2.3}, "4180": {"n": "مجموعة فتيحي", "pure": true, "scan": true, "day": "2026-12-24", "px": 2.01, "chg": 0.0101, "chg20": -0.0243, "s50": 2.06, "s200": 2.35, "lo": 1.95, "hi": 2.24, "stop": 1.87, "val": 1.1}, "4190": {"n": "جرير", "pure": true, "scan": true, "day": "2026-12-24", "px": 15.15, "chg": -0.0162, "chg20": -0.0194, "s50": 16.29, "s200": 15.65, "lo": 15.31, "hi": 16.5, "stop": 14.44, "val": 34.1}, "4191": {"n": "أبو معطي", "pure": true, "scan": true, "day": "2026-12-24", "px": 27.24, "chg": 0.0096, "chg20": -0.0648, "s50": 28.81, "s200": 37.15, "lo": 25.7, "hi": 31.0, "stop": 25.4, "val": 3.9}, "4192": {"n": "السيف غاليري", "pure": true, "scan": true, "day": "2026-12-24", "px": 5.35, "chg": 0.0056, "chg20": -0.0446, "s50": 5.72, "s200": 6.35, "lo": 5.17, "hi": 5.74, "stop": 5.09, "val": 2.2}, "4193": {"n": "نايس ون", "pure": true, "scan": true, "day": "2026-12-24", "px": 8.18, "chg": 0.0161, "chg20": -0.0587, "s50": 8.92, "s200": 11.74, "lo": 8.0, "hi": 9.11, "stop": 7.64, "val": 1.4}, "4200": {"n": "الدريس", "pure": true, "scan": true, "day": "2026-12-24", "px": 109.3, "chg": -0.0018, "chg20": 0.0234, "s50": 110.85, "s200": 117.0, "lo": 104.5, "hi": 116.0, "stop": 104.03, "val": 17.6}, "4230": {"n": "البحر الأحمر", "pure": true, "scan": true, "day": "2026-12-24", "px": 16.24, "chg": 0.0043, "chg20": -0.0602, "s50": 17.48, "s200": 21.72, "lo": 15.87, "hi": 18.3, "stop": 15.03, "val": 5.3}, "4250": {"n": "جبل عمر", "pure": true, "scan": true, "day": "2026-12-24", "px": 17.28, "chg": -0.0023, "chg20": 0.1027, "s50": 16.36, "s200": 16.16, "lo": 15.64, "hi": 18.26, "stop": 16.25, "val": 38.2}, "4260": {"n": "بدجت السعودية", "pure": true, "scan": true, "day": "2026-12-24", "px": 25.58, "chg": 0.0071, "chg20": -0.0616, "s50": 25.86, "s200": 31.12, "lo": 24.2, "hi": 27.44, "stop": 24.08, "val": 7.9}, "4261": {"n": "ذيب", "pure": true, "scan": true, "day": "2026-12-24", "px": 15.7, "chg": -0.0107, "chg20": -0.0946, "s50": 17.22, "s200": 22.57, "lo": 15.65, "hi": 17.67, "stop": 14.95, "val": 6.9}, "4262": {"n": "لومي", "pure": true, "scan": true, "day": "2026-12-24", "px": 19.09, "chg": 0.016, "chg20": -0.0431, "s50": 20.09, "s200": 29.17, "lo": 18.56, "hi": 20.82, "stop": 18.16, "val": 1.4}, "4264": {"n": "ناس", "pure": true, "scan": true, "day": "2026-12-24", "px": 38.86, "chg": -0.0041, "chg20": -0.0102, "s50": 39.89, "s200": 47.68, "lo": 38.22, "hi": 42.5, "stop": 36.87, "val": 8.0}, "4290": {"n": "الخليج للتدريب", "pure": true, "scan": true, "day": "2026-12-24", "px": 9.6, "chg": 0.0021, "chg20": -0.0254, "s50": 10.4, "s200": 13.81, "lo": 9.43, "hi": 10.84, "stop": 9.07, "val": 1.4}, "4291": {"n": "الوطنية للتعليم", "pure": true, "scan": true, "day": "2026-12-24", "px": 100.0, "chg": -0.0196, "chg20": -0.0602, "s50": 108.69, "s200": 123.0, "lo": 100.7, "hi": 115.2, "stop": 92.75, "val": 2.1}, "4292": {"n": "عطاء", "pure": true, "scan": true, "day": "2026-12-24", "px": 24.4, "chg": -0.0037, "chg20": -0.0813, "s50": 28.52, "s200": 43.81, "lo": 23.5, "hi": 28.18, "stop": 22.86, "val": 3.6}, "4300": {"n": "دار الأركان", "pure": true, "scan": true, "day": "2026-12-24", "px": 19.62, "chg": -0.0091, "chg20": 0.0403, "s50": 18.97, "s200": 18.67, "lo": 18.66, "hi": 20.68, "stop": 18.59, "val": 14.3}, "4310": {"n": "مدينة المعرفة", "pure": true, "scan": true, "day": "2026-12-24", "px": 19.58, "chg": 0.0036, "chg20": 0.0235, "s50": 19.61, "s200": 15.81, "lo": 18.7, "hi": 20.84, "stop": 18.21, "val": 6.9}, "4320": {"n": "الأندلس", "pure": true, "scan": true, "day": "2026-12-24", "px": 11.9, "chg": 0.0136, "chg20": -0.1146, "s50": 13.26, "s200": 14.3, "lo": 11.55, "hi": 13.98, "stop": 11.13, "val": 0.3}, "4321": {"n": "سينومي سنترز", "pure": true, "scan": true, "day": "2026-12-24", "px": 11.91, "chg": -0.0083, "chg20": -0.0083, "s50": 12.52, "s200": 14.62, "lo": 11.48, "hi": 12.64, "stop": 11.26, "val": 12.1}, "4322": {"n": "رتال", "pure": true, "scan": true, "day": "2026-12-24", "px": 5.97, "chg": 0.0119, "chg20": -0.0463, "s50": 6.72, "s200": 10.42, "lo": 5.85, "hi": 6.97, "stop": 5.44, "val": 11.8}, "4323": {"n": "سمو", "pure": true, "scan": true, "day": "2026-12-24", "px": 29.76, "chg": 0.0034, "chg20": 0.1063, "s50": 26.32, "s200": 26.68, "lo": 26.2, "hi": 30.1, "stop": 27.75, "val": 2.8}, "4324": {"n": "بنان", "pure": true, "scan": true, "day": "2026-12-24", "px": 2.81, "chg": 0.0072, "chg20": -0.004, "s50": 2.84, "s200": 3.08, "lo": 2.73, "hi": 3.05, "stop": 2.66, "val": 0.7}, "4325": {"n": "مسار", "pure": true, "scan": true, "day": "2026-12-24", "px": 15.26, "chg": 0.0262, "chg20": -0.0168, "s50": 16.0, "s200": 16.61, "lo": 14.8, "hi": 17.1, "stop": 14.42, "val": 47.5}, "4330": {"n": "الرياض ريت", "pure": true, "scan": true, "day": "2026-12-24", "px": 3.86, "chg": 0.0105, "chg20": -0.0253, "s50": 3.97, "s200": 4.54, "lo": 3.8, "hi": 4.04, "stop": 3.71, "val": 0.3}, "4331": {"n": "الجزيرة ريت", "pure": true, "scan": true, "day": "2026-12-24", "px": 9.32, "chg": 0.0, "chg20": -0.049, "s50": 9.91, "s200": 10.46, "lo": 9.29, "hi": 10.39, "stop": 8.95, "val": 0.4}, "4333": {"n": "تعليم ريت", "pure": true, "scan": true, "day": "2026-12-24", "px": 9.89, "chg": 0.0, "chg20": -0.0159, "s50": 9.89, "s200": 9.98, "lo": 9.78, "hi": 10.18, "stop": 9.59, "val": 0.2}, "4335": {"n": "مشاركة ريت", "pure": true, "scan": true, "day": "2026-12-24", "px": 2.91, "chg": 0.0, "chg20": -0.0202, "s50": 3.04, "s200": 3.53, "lo": 2.89, "hi": 3.5, "stop": 2.72, "val": 0.6}, "4336": {"n": "ملكية ريت", "pure": true, "scan": true, "day": "2026-12-24", "px": 3.8, "chg": -0.0026, "chg20": -0.0571, "s50": 3.94, "s200": 4.27, "lo": 3.71, "hi": 4.12, "stop": 3.61, "val": 0.3}, "4337": {"n": "سيكو السعودية ريت", "pure": true, "scan": true, "day": "2026-12-24", "px": 3.7, "chg": 0.0109, "chg20": 0.0393, "s50": 3.7, "s200": 4.57, "lo": 3.52, "hi": 4.01, "stop": 3.47, "val": 0.2}, "4339": {"n": "دراية ريت", "pure": true, "scan": true, "day": "2026-12-24", "px": 4.54, "chg": 0.0067, "chg20": -0.0865, "s50": 4.9, "s200": 5.09, "lo": 4.47, "hi": 4.99, "stop": 4.34, "val": 0.4}, "4340": {"n": "الراجحي ريت", "pure": true, "scan": true, "day": "2026-12-24", "px": 6.21, "chg": 0.0114, "chg20": -0.1886, "s50": 7.28, "s200": 7.68, "lo": 6.0, "hi": 7.82, "stop": 5.93, "val": 6.8}, "4342": {"n": "جدوى ريت السعودية", "pure": true, "scan": true, "day": "2026-12-24", "px": 7.95, "chg": 0.0038, "chg20": -0.0063, "s50": 7.87, "s200": 9.46, "lo": 7.85, "hi": 8.23, "stop": 7.72, "val": 1.3}, "4344": {"n": "سدكو كابيتال ريت", "pure": true, "scan": true, "day": "2026-12-24", "px": 5.59, "chg": -0.0193, "chg20": -0.1266, "s50": 6.37, "s200": 7.05, "lo": 5.66, "hi": 6.54, "stop": 5.35, "val": 1.1}, "4345": {"n": "الإنماء ريت للتجزئة", "pure": true, "scan": true, "day": "2026-12-24", "px": 4.3, "chg": 0.0023, "chg20": -0.0183, "s50": 4.28, "s200": 4.51, "lo": 4.19, "hi": 4.42, "stop": 4.16, "val": 0.5}, "4346": {"n": "ميفك ريت", "pure": true, "scan": true, "day": "2026-12-24", "px": 2.41, "chg": -0.0082, "chg20": -0.0974, "s50": 2.7, "s200": 3.22, "lo": 2.36, "hi": 3.24, "stop": 2.2, "val": 1.9}, "4347": {"n": "بنيان ريت", "pure": true, "scan": true, "day": "2026-12-24", "px": 8.13, "chg": 0.0025, "chg20": -0.0145, "s50": 8.11, "s200": 8.92, "lo": 8.02, "hi": 8.6, "stop": 7.84, "val": 1.0}, "4348": {"n": "الخبير ريت", "pure": true, "scan": true, "day": "2026-12-24", "px": 4.69, "chg": -0.0229, "chg20": -0.0804, "s50": 5.08, "s200": 5.37, "lo": 4.79, "hi": 5.14, "stop": 4.54, "val": 0.5}, "4349": {"n": "الإنماء ريت الفندقي", "pure": true, "scan": true, "day": "2026-12-24", "px": 6.99, "chg": -0.0043, "chg20": 0.0029, "s50": 6.96, "s200": 7.57, "lo": 6.88, "hi": 7.17, "stop": 6.84, "val": 1.3}, "6001": {"n": "حلواني إخوان", "pure": true, "scan": true, "day": "2026-12-24", "px": 27.04, "chg": 0.0481, "chg20": 0.1706, "s50": 25.1, "s200": 29.51, "lo": 22.5, "hi": 28.16, "stop": 25.01, "val": 1.3}, "6002": {"n": "هرفي للأغذية", "pure": true, "scan": true, "day": "2026-12-24", "px": 11.34, "chg": 0.0125, "chg20": -0.1196, "s50": 12.72, "s200": 14.18, "lo": 11.2, "hi": 13.37, "stop": 10.6, "val": 0.9}, "6010": {"n": "نادك", "pure": true, "scan": true, "day": "2026-12-24", "px": 11.52, "chg": -0.0009, "chg20": 0.0026, "s50": 11.77, "s200": 14.67, "lo": 11.09, "hi": 12.27, "stop": 10.93, "val": 7.4}, "6012": {"n": "ريدان", "pure": true, "scan": true, "day": "2026-12-24", "px": 12.32, "chg": -0.0024, "chg20": -0.0168, "s50": 13.95, "s200": 15.51, "lo": 11.82, "hi": 13.49, "stop": 11.28, "val": 1.2}, "6013": {"n": "التطويرية الغذائية", "pure": true, "scan": true, "day": "2026-12-24", "px": 60.85, "chg": -0.009, "chg20": -0.0241, "s50": 66.55, "s200": 85.34, "lo": 60.35, "hi": 69.5, "stop": 55.31, "val": 2.9}, "6014": {"n": "الأمار", "pure": true, "scan": true, "day": "2026-12-24", "px": 47.16, "chg": -0.003, "chg20": 0.0655, "s50": 44.03, "s200": 40.79, "lo": 43.56, "hi": 50.9, "stop": 44.27, "val": 4.5}, "6016": {"n": "برغرايززر", "pure": true, "scan": true, "day": "2026-12-24", "px": 5.97, "chg": 0.0034, "chg20": 0.024, "s50": 5.82, "s200": 7.0, "lo": 5.44, "hi": 6.4, "stop": 5.46, "val": 6.1}, "6020": {"n": "جاكو", "pure": true, "scan": true, "day": "2026-12-24", "px": 11.11, "chg": 0.0027, "chg20": 0.0683, "s50": 10.64, "s200": 12.12, "lo": 9.93, "hi": 12.4, "stop": 10.33, "val": 1.8}, "6040": {"n": "تبوك الزراعية", "pure": true, "scan": true, "day": "2026-12-24", "px": 33.52, "chg": -0.017, "chg20": 0.0521, "s50": 33.24, "s200": 36.8, "lo": 31.5, "hi": 38.0, "stop": 30.73, "val": 4.3}, "6050": {"n": "الأسماك", "pure": false, "scan": false, "day": "2026-12-24", "px": 56.5, "chg": 0.0273, "chg20": 0.0886, "s50": 53.96, "s200": 51.89, "lo": 49.92, "hi": 61.05, "stop": 50.66, "val": 34.5}, "6070": {"n": "الجوف الزراعية", "pure": true, "scan": true, "day": "2026-12-24", "px": 36.1, "chg": 0.0022, "chg20": 0.0841, "s50": 35.19, "s200": 41.43, "lo": 32.96, "hi": 37.3, "stop": 34.17, "val": 1.3}, "6090": {"n": "جازادكو", "pure": true, "scan": true, "day": "2026-12-24", "px": 6.06, "chg": -0.0066, "chg20": 0.0219, "s50": 6.37, "s200": 7.76, "lo": 5.83, "hi": 6.85, "stop": 5.61, "val": 1.9}, "7010": {"n": "اس تي سي", "pure": true, "scan": true, "day": "2026-12-24", "px": 40.94, "chg": -0.001, "chg20": 0.0089, "s50": 41.06, "s200": 41.93, "lo": 40.34, "hi": 41.5, "stop": 40.15, "val": 64.7}, "7020": {"n": "اتحاد اتصالات", "pure": true, "scan": true, "day": "2026-12-24", "px": 60.0, "chg": -0.0041, "chg20": 0.0354, "s50": 58.6, "s200": 62.01, "lo": 56.95, "hi": 61.0, "stop": 57.55, "val": 40.0}, "7040": {"n": "قو للاتصالات", "pure": true, "scan": true, "day": "2026-12-24", "px": 70.7, "chg": -0.0221, "chg20": -0.0322, "s50": 74.51, "s200": 84.85, "lo": 70.0, "hi": 77.8, "stop": 67.34, "val": 5.4}, "7202": {"n": "سلوشنز", "pure": true, "scan": true, "day": "2026-12-24", "px": 94.0, "chg": 0.0011, "chg20": 0.1046, "s50": 91.62, "s200": 100.42, "lo": 84.8, "hi": 97.5, "stop": 89.29, "val": 18.6}, "7203": {"n": "علم", "pure": true, "scan": true, "day": "2026-12-24", "px": 621.0, "chg": -0.0111, "chg20": 0.0525, "s50": 603.67, "s200": 614.08, "lo": 584.0, "hi": 657.0, "stop": 592.74, "val": 54.2}, "7204": {"n": "توبي", "pure": true, "scan": true, "day": "2026-12-24", "px": 4.53, "chg": 0.0203, "chg20": 0.018, "s50": 4.55, "s200": 6.01, "lo": 4.33, "hi": 4.97, "stop": 4.21, "val": 4.5}, "7211": {"n": "عزم", "pure": true, "scan": true, "day": "2026-12-24", "px": 29.64, "chg": -0.004, "chg20": -0.1173, "s50": 31.37, "s200": 25.69, "lo": 29.36, "hi": 34.76, "stop": 27.29, "val": 13.2}, "9514": {"n": "الناقول", "pure": true, "scan": false, "day": "2026-12-24", "px": 71.9, "chg": 0.0105, "chg20": 0.1386, "s50": 66.5, "s200": 44.78, "lo": 51.8, "hi": 75.0, "stop": 66.46, "val": 0.9}, "9539": {"n": "أقاسيم", "pure": true, "scan": false, "day": "2026-12-24", "px": 2.42, "chg": -0.0122, "chg20": 0.0476, "s50": 2.46, "s200": 3.19, "lo": 2.25, "hi": 2.91, "stop": 2.15, "val": 0.2}, "9548": {"n": "ابيكو", "pure": true, "scan": false, "day": "2026-12-24", "px": 27.0, "chg": -0.0385, "chg20": -0.0847, "s50": 31.2, "s200": 35.41, "lo": 27.72, "hi": 32.96, "stop": 24.48, "val": 0.2}, "9552": {"n": "قمة السعودية", "pure": true, "scan": false, "day": "2026-12-24", "px": 11.4, "chg": 0.0133, "chg20": -0.0339, "s50": 11.16, "s200": 8.68, "lo": 10.2, "hi": 11.8, "stop": 10.27, "val": 0.3}, "9553": {"n": "ملان", "pure": true, "scan": false, "day": "2026-12-23", "px": 6.37, "chg": 0.0, "chg20": -0.247, "s50": 7.35, "s200": 10.52, "lo": 6.36, "hi": 8.46, "stop": 6.03, "val": 0.0}, "9566": {"n": "الصناعات الجبرية", "pure": true, "scan": false, "day": "2026-12-23", "px": 11.0, "chg": 0.0, "chg20": 0.0476, "s50": 10.56, "s200": 11.59, "lo": 10.1, "hi": 11.2, "stop": 10.55, "val": 0.0}, "9575": {"n": "ماريل ديزاين", "pure": true, "scan": false, "day": "2026-12-21", "px": 5.3, "chg": 0.0, "chg20": -0.0862, "s50": 5.61, "s200": 6.05, "lo": 5.0, "hi": 5.9, "stop": 5.05, "val": 0.0}, "9583": {"n": "المتحدة للتعدين", "pure": true, "scan": false, "day": "2026-11-19", "px": 54.0, "chg": 0.0345, "chg20": -0.0092, "s50": 53.92, "s200": 50.8, "lo": 52.0, "hi": 56.0, "stop": 52.46, "val": 0.5}, "9588": {"n": "حديد الرياض", "pure": true, "scan": false, "day": "2026-12-23", "px": 1.56, "chg": -0.025, "chg20": 0.0196, "s50": 1.54, "s200": 1.41, "lo": 1.5, "hi": 1.65, "stop": 1.49, "val": 0.0}, "9599": {"n": "طاقات", "pure": true, "scan": false, "day": "2026-12-24", "px": 4.47, "chg": -0.0111, "chg20": -0.1235, "s50": 4.88, "s200": 8.38, "lo": 4.37, "hi": 5.79, "stop": 4.16, "val": 0.0}, "9601": {"n": "الرشيد", "pure": true, "scan": false, "day": "2026-12-24", "px": 44.48, "chg": -0.0111, "chg20": -0.1546, "s50": 49.91, "s200": 60.97, "lo": 40.08, "hi": 52.61, "stop": 39.51, "val": 0.2}, "9607": {"n": "عسق", "pure": true, "scan": false, "day": "2026-12-24", "px": 26.0, "chg": 0.0, "chg20": -0.0038, "s50": 25.37, "s200": 23.61, "lo": 25.02, "hi": 26.62, "stop": 25.08, "val": 0.3}, "9609": {"n": "بترول ناس", "pure": true, "scan": false, "day": "2026-12-16", "px": 24.98, "chg": -0.0008, "chg20": -0.1651, "s50": 28.88, "s200": 34.98, "lo": 25.0, "hi": 29.92, "stop": 24.26, "val": 0.0}}, "signals": {}, "journal": {}, "rules": {"trend": {"n": "متابعة الاتجاه", "win": false}, "reversion": {"n": "الارتداد من التشبع", "win": false}, "breakout": {"n": "اختراق القمة", "win": false}, "leaders": {"n": "قادة السوق", "win": false}, "pullback": {"n": "تراجع في اتجاه صاعد", "win": false}}, "watch": ["2200", "2230", "4008", "2010", "2081", "2290", "2222", "2082", "2240", "1150", "1120", "2370", "6050", "6016"], "fee": 0.00178}</script><script>
+if(self!==top)document.documentElement.classList.add('framed');
+{
+const D=JSON.parse(document.getElementById('d').textContent),S=D.stocks,KEY='my_summary_v1',$=i=>document.getElementById(i);
+const el=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!=null)n.textContent=x;return n};
+const f=(x,d=2)=>x==null?'—':'\u2068'+x.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})+'\u2069';
+const p=x=>x==null?'—':'\u2066'+(x>0?'+':'')+(x*100).toFixed(1)+'%\u2069';
+let my={};try{my=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(my))}catch(e){$('warn').hidden=false}};
+const find=t=>{t=t.trim();if(S[t])return t;const m=t.match(/\d{4}/);if(m&&S[m[0]])return m[0];
+  const k=Object.keys(S).filter(c=>S[c].n===t);return k.length===1?k[0]:null};
+function trend(s){
+  if(s.s50==null||s.s200==null)return['بيانات قصيرة','mid'];
+  if(s.px>s.s50&&s.px>s.s200)return['اتجاه صاعد','ok'];
+  if(s.px<s.s50&&s.px<s.s200)return['اتجاه هابط','bad'];
+  return['اتجاه مختلط','mid']}
+function card(c){
+  const s=S[c],m=my[c],a=el('div','panel'),h=el('div','hd'),t=el('div');
+  t.append(el('h3','',s.n+' '+c));t.append(el('span','tag '+trend(s)[1],trend(s)[0]));
+  if(!s.pure){t.append(' ');t.append(el('span','tag mid','ليس في القائمة النقية المحفوظة'))}
+  const r=el('button','rm','إزالة');r.onclick=()=>{delete my[c];save();draw()};h.append(t,r);a.append(h);
+  a.append(el('p','','آخر إغلاق '+f(s.px)+' ('+p(s.chg)+')، وفي 20 جلسة '+p(s.chg20)+'.'+(s.day<D.day?' آخر تداول له '+s.day+'.':'')));
+  a.append(el('p','',s.px<s.lo?'تنبيه: أغلق تحت أدنى سعر في 20 جلسة ('+f(s.lo)+').':s.px>s.hi?'أغلق فوق أعلى سعر في 20 جلسة ('+f(s.hi)+').':'يتحرك بين '+f(s.lo)+' و'+f(s.hi)+' منذ 20 جلسة.'));
+  const sig=D.signals[c]||[],j=D.journal[c]||[];
+  a.append(el('p','',!s.scan?'قواعد الفريق لا تفحص هذا السهم'+(s.pure?'.':' لأنه خارج القائمة النقية.'):sig.length?'القواعد: '+sig.map(x=>D.rules[x].n+' تعطي إشارة دخول'+(D.rules[x].win?'':' (قاعدة لم تنجح في الاختبار)')).join('، ')+'.':'القواعد: لا إشارة دخول عليه اليوم.'));
+  if(j.length)a.append(el('p','','الموقع: عليه '+(j.length===1?'إشارة قائمة':j.length+' إشارات قائمة')+' في السجل الحي، بسعر دخول '+f(j[0].t)+' ووقف '+f(j[0].s)+'.'));
+  const g=el('div','two');
+  for(const[k,x]of[['q','عدد أسهمك (اختياري)'],['b','سعر شرائك (اختياري)']]){
+    const l=el('label','',x),i=el('input','srch');i.type='number';i.inputMode='decimal';i.min=0;i.step='any';i.id=k+c;i.value=m[k]??'';
+    i.oninput=()=>{const v=parseFloat(i.value);if(v>0)m[k]=v;else delete m[k];save();pl()};l.append(i);g.append(l)}
+  a.append(g);const o=el('p');a.append(o);
+  function pl(){if(!(m.q&&m.b)){o.textContent='';return}
+    const w=m.q*(s.px-m.b);o.textContent=(w>=0?'ربحك الآن ':'خسارتك الآن ')+f(Math.abs(w),0)+' ريال ('+p(s.px/m.b-1)+') قبل العمولة.'}
+  pl();return a}
+function draw(){
+  const b=$('mine');b.replaceChildren();const k=Object.keys(my).filter(c=>S[c]);
+  if(!k.length)b.append(el('p','','لم تضف أي سهم بعد. اختر من الأزرار أو اكتب الاسم أو الرمز.'));
+  k.forEach(c=>b.append(card(c)));
+  const q=$('quick');q.replaceChildren();D.watch.filter(c=>S[c]&&!my[c]).forEach(c=>{const x=el('button','','+ '+S[c].n);x.type='button';x.onclick=()=>{my[c]={};save();draw()};q.append(x)});all()}
+$('add').onsubmit=e=>{e.preventDefault();const c=find($('code').value);
+  if(!c){$('msg').textContent='لم أجد هذا السهم. جرّب الرمز من أربعة أرقام.';return}
+  $('msg').textContent='';$('code').value='';my[c]=my[c]||{};save();draw()};
+for(const c in S){const o=el('option');o.value=S[c].n+' '+c;$('list').append(o)}
+let kind='all';
+const order={ok:0,mid:1,bad:2};
+function all(){
+  const q=$('gq2').value.trim(),b=$('all');b.replaceChildren();
+  const k=Object.keys(S).filter(c=>S[c].pure&&(!q||(S[c].n+' '+c).includes(q))&&(kind==='all'||(kind==='sig'?D.signals[c]:trend(S[c])[1]===kind)))
+    .sort((x,y)=>order[trend(S[x])[1]]-order[trend(S[y])[1]]||(S[y].val||0)-(S[x].val||0));
+  $('cnt').textContent=f(k.length,0)+' سهم';
+  k.forEach(c=>{const s=S[c],r=el('div','li'),l=el('div'),z=el('div','px2'),a=el('button','pls',my[c]?'✓':'+');
+    l.append(el('b','',s.n),' ',el('small','',c),el('br'),el('span','tag '+trend(s)[1],trend(s)[0]));
+    (D.signals[c]||[]).forEach(x=>l.append(' ',el('span','tag '+(D.rules[x].win?'ok':'mid'),'دخول: '+D.rules[x].n+(D.rules[x].win?'':' (لم تنجح)'))));
+    z.append(el('b','',f(s.px)),el('br'),el('small',s.chg>0?'pos':s.chg<0?'neg':'',p(s.chg)));
+    a.type='button';a.setAttribute('aria-label',(my[c]?'موجود في أسهمي: ':'أضف إلى أسهمي: ')+s.n);a.disabled=!!my[c];
+    a.onclick=()=>{my[c]={};save();draw()};r.append(l,z,a);b.append(r)});
+  if(!k.length)b.append(el('p','',kind==='sig'?'لا توجد إشارة دخول من أي قاعدة في آخر جلسة.':'لا توجد نتائج.'))}
+$('gq2').oninput=all;
+document.querySelectorAll('#kinds button').forEach(b=>b.onclick=()=>{kind=b.dataset.k;document.querySelectorAll('#kinds button').forEach(x=>x.setAttribute('aria-pressed',x===b));all()});
+function calc(){
+  const c=find($('cs').value),a=parseFloat($('ca').value),o=$('cout');o.replaceChildren();
+  if(!c||!(a>0)){o.append(el('p','','اختر السهم والمبلغ ليظهر الحساب.'));return}
+  const s=S[c],fee=D.fee,n=Math.floor(a/(s.px*(1+fee)));
+  if(n<1){o.append(el('p','','المبلغ أقل من سعر سهم واحد.'));return}
+  const cost=n*s.px*(1+fee),at=x=>cost-n*x*(1-fee),risk=at(s.stop);
+  o.append(el('p','big2',f(n,0)+' سهم بسعر '+f(s.px)));
+  o.append(el('p','','التكلفة مع العمولة التقديرية: '+f(cost,0)+' ريال.'));
+  o.append(el('p','','إذا بعت عند وقف خسارة تقريبي '+f(s.stop)+'، تخسر نحو '+f(risk,0)+' ريال ('+p(-risk/cost)+').'));
+  o.append(el('p','','إذا هبط السهم 30% دون أن تبيع، تخسر نحو '+f(at(s.px*.7),0)+' ريال.'));
+  o.append(el('small','','الوقف لا يعمل وحده: ضعه أمرًا لدى الوسيط. وقد يُنفذ البيع بسعر أقل إذا افتتح السهم على هبوط.'));
+  if(!s.pure)o.append(el('p','','تنبيه: هذا السهم ليس في القائمة النقية المحفوظة في الموقع.'))}
+// رابط شخصي مثل summary.html#add=2200,2222 يضيف الأسهم في هذا المتصفح، ولا يصل ما بعد # إلى الخادم
+function fromLink(){const m=location.hash.match(/^#add=([\d,]+)$/);if(!m)return;
+  m[1].split(',').forEach(c=>{if(S[c])my[c]=my[c]||{}});save();history.replaceState(null,'',location.pathname)}
+addEventListener('hashchange',()=>{fromLink();draw()});
+$('cs').oninput=$('ca').oninput=calc;fromLink();draw();calc()}
+</script></body></html>

@@ -48,6 +48,8 @@ jobs:
         run: |
           test -f site/index.html || echo "no index yet"
           python live.py --out site/live.html
+      - name: Add trading team page
+        run: bash desk_page.sh
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
