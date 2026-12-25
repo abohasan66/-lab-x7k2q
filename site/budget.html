@@ -97,6 +97,41 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .extra li small{color:var(--t3);font-size:14px;margin-right:6px}
 .extra li button{width:34px;height:44px;flex:none;border:0;background:none;color:var(--neg);font-size:22px;line-height:1;margin-left:-8px}
 
+/* موعد الشهر */
+.when{margin-bottom:10px;font-size:15.5px}
+.when.card{background:#fbf5e6;border:1px solid var(--gold-line);border-radius:var(--r);padding:12px 16px}
+.when b{display:block;font-size:18px}
+.when .line{padding:0;display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--t2)}
+.when .link{margin:0;padding:10px 0;flex:none}
+.when label{display:block;margin-top:8px;color:var(--t2)}
+.when .pick{display:flex;gap:8px;margin-top:4px}
+.when input{flex:1;min-width:0;height:48px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:0 10px;-webkit-appearance:none;appearance:none}
+.when .btn{flex:none;padding:0 18px}
+
+/* الشهور السابقة */
+.hist{margin-top:26px}
+.hist h2{font-size:19px;font-weight:600}
+.hist>p{font-size:15px;color:var(--t2);margin-bottom:8px}
+.scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+.scroll table{border-collapse:separate;border-spacing:0;width:100%;font-size:15.5px}
+.scroll th,.scroll td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap;vertical-align:top;font-variant-numeric:tabular-nums}
+.scroll tr:last-child>*{border-bottom:0}
+.scroll tr>:first-child{position:sticky;right:0;z-index:1;background:var(--card);text-align:right;font-weight:500;white-space:normal;min-width:112px;max-width:132px;border-left:1px solid var(--line)}
+.scroll thead th{font-weight:600;padding:4px 6px;vertical-align:middle}
+.scroll thead button{border:0;background:none;color:var(--gold);font-weight:600;text-decoration:underline;min-height:44px;padding:0 6px}
+.scroll thead button[aria-expanded=true]{background:#fbf5e6;border-radius:9px}
+.scroll .tot>*{font-weight:700;background:var(--card2)}
+.scroll td.over>.num{color:var(--neg)}
+.scroll td small{display:block;font-size:13px;line-height:1.3;font-weight:500}
+.up{color:var(--neg)}.down{color:var(--pos)}
+.past{background:#fbf5e6;border:1px solid var(--line);border-radius:var(--r);padding:12px 16px;margin-top:10px}
+.past h3{font-size:17.5px;font-weight:600}
+.past li{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:7px 0;font-size:15.5px}
+.past li small{display:block;color:var(--t2);font-size:14px}
+.past ul{list-style:none;margin-top:6px}
+.past li>.num{flex:none;font-weight:600}
+.past button{border:0;background:none;color:var(--neg);min-height:44px;padding:8px 0 0;font-size:15.5px}
+
 /* المدخرات */
 .pots{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
 .pots .two{display:grid;grid-template-columns:1fr 1fr}
@@ -159,10 +194,16 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
   </main>
 
   <main id="app" hidden>
+    <section class="when" id="when" aria-label="موعد الشهر">
+      <div id="wh-t"></div>
+      <div id="wh-e"><label for="wh-d">متى يبدأ شهرك؟ (يوم نزول الراتب)</label><div class="pick"><input type="date" id="wh-d"><button class="btn main" id="wh-y">اعتمد</button></div></div>
+      <div id="wh-p" hidden><label for="wh-s">مبلغ الراتب</label><div class="pick"><input id="wh-s" class="num" inputmode="decimal" autocomplete="off" placeholder="0" style="text-align:center;font-weight:600"><button class="btn main" id="wh-go">نزل الراتب، ابدأ الشهر</button></div></div>
+    </section>
     <div class="salary">
       <label for="salary">الراتب العام (الشهري)</label>
       <div class="in"><input id="salary" inputmode="decimal" autocomplete="off" placeholder="0"><span>ريال</span></div>
     </div>
+    <div><!-- «الباقي» يلتصق بأعلى الشاشة داخل هذا القسم فقط، فلا يغطي مقارنة الشهور -->
     <div class="left" id="left"><div>
       <div class="row"><span id="lf-l">الباقي من الراتب</span><b class="num" id="lf-v">0</b></div>
       <div class="bar"><i id="lf-b"></i></div>
@@ -188,6 +229,13 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
       </div>
     </section>
     <div id="groups"></div>
+    </div>
+    <section class="hist">
+      <h2>الشهور السابقة</h2>
+      <p id="hs-p"></p>
+      <div class="scroll" id="hs-s" tabindex="0" role="region" aria-label="مقارنة الشهور"><table id="hs-t"></table></div>
+      <div class="past" id="hs-d" hidden></div>
+    </section>
     <div class="tools">
       <p>الفائض هو ما بقي من المبالغ المخططة بعد المصروف الفعلي. والأسبوع الرابع يشمل الأيام حتى آخر الشهر.</p>
       <button class="btn" id="month" style="width:100%;margin-bottom:16px">بدء شهر جديد</button>
@@ -209,11 +257,13 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 <div class="ask" id="close" role="dialog" aria-modal="true" aria-labelledby="cl-t" hidden><div class="close">
   <h2 id="cl-t">بدء شهر جديد</h2>
   <div class="sum"><div><span>الراتب</span><span class="num" id="cl-s"></span></div><div><span>المصروف (دون الادخار)</span><span class="num" id="cl-x"></span></div><div><span>الباقي معك</span><span class="num" id="cl-r"></span></div></div>
+  <label style="margin-top:10px">اسم الشهر المنتهي<input class="field" id="cl-m" maxlength="24" autocomplete="off" style="direction:rtl;font-size:17px"></label>
   <label class="chk" id="cl-u"><input type="checkbox" id="cl-p"><span></span></label>
-  <p id="cl-h"></p>
+  <p id="cl-h" style="margin-top:10px"></p>
   <div class="btns"><button class="btn" id="cl-as">كله للادخار</button><button class="btn" id="cl-ae">كله للطوارئ</button></div>
   <div class="two"><label>إلى الادخار<input class="field" id="cl-save" inputmode="decimal" autocomplete="off" placeholder="0"></label><label>إلى الطوارئ<input class="field" id="cl-emer" inputmode="decimal" autocomplete="off" placeholder="0"></label></div>
-  <p id="cl-w" role="status"></p>
+  <label>راتب الشهر الجديد<input class="field" id="cl-ns" inputmode="decimal" autocomplete="off" placeholder="0"></label>
+  <p id="cl-w" role="status" style="margin-top:10px"></p>
   <div class="btns"><button class="btn main" id="cl-y">ابدأ الشهر</button><button class="btn" id="cl-n">إلغاء</button></div>
 </div></div>
 
@@ -226,11 +276,19 @@ const fresh=()=>({salary:0,
   semi:['مصروف المنزل','الجوال','الكهرباء والماء','البنزين'].map(n=>({n,a:0}))});
 
 /* يكمّل البيانات المحفوظة قبل إضافة الأسابيع: w مصروف كل أسبوع من الأربعة */
+/* الموعد المبدئي: يوم 27 القادم، أو الماضي إن مرّ عليه عشرة أيام أو أقل. يغيّره من الصفحة */
+const PAYDAY=27;
+const firstStart=()=>{const n=new Date(),d=new Date(n.getFullYear(),n.getMonth(),PAYDAY);if(d>n&&(n-new Date(n.getFullYear(),n.getMonth()-1,PAYDAY))/864e5<11)d.setMonth(d.getMonth()-1);
+  const v=iso(d);return{start:v,day:PAYDAY,end:next(v,PAYDAY)}};
+const uid=()=>b64(crypto.getRandomValues(new Uint8Array(9)));
 const upgrade=d=>{GROUPS.forEach(([g])=>{d[g].forEach(i=>{if(!Array.isArray(i.w))i.w=[0,0,0,0]});d[g]=d[g].filter(i=>!blank(i))});
   /* مرة واحدة: الاسم القديم لبند الادخار كان يلتبس برصيد الادخار، ولا يُمس اسم كتبه المستخدم */
+  /* id ثابت لكل بند: تبقى المقارنة بين الشهور صحيحة ولو تغيّر اسمه */
+  GROUPS.forEach(([g])=>d[g].forEach(i=>{if(!i.id)i.id=uid()}));
   if(!d.named){GROUPS.forEach(([g])=>d[g].forEach(i=>{if(i.n.trim()==='الادخار')i.n='ادخار هذا الشهر'}));d.named=1}
-  /* save وemer رصيدان، log حركاتهما، extra مصروفات خارج الحسبان لهذا الشهر، months عدد الشهور المنتهية، hand ما أضيف يدويًا هذا الشهر */
-  return Object.assign(d,{save:d.save||0,emer:d.emer||0,months:d.months||0,hand:d.hand||0,log:d.log||[],extra:d.extra||[]})};
+  /* save وemer رصيدان، log حركاتهما، extra مصروفات خارج الحسبان لهذا الشهر، past الشهور المنتهية (الأحدث أولًا)،
+     start وend بداية الشهر الحالي وبداية التالي، day يوم البداية المعتاد، begun=0 يعني مرحلة التجهيز قبل الشهر الأول، months عدد الشهور المنتهية، hand ما أضيف يدويًا هذا الشهر */
+  return Object.assign(d,{save:d.save||0,emer:d.emer||0,months:d.months||0,hand:d.hand||0,log:d.log||[],extra:d.extra||[],past:d.past||[],...(d.start?{}:firstStart()),begun:d.begun||0})};
 /* بند بلا اسم ولا مبالغ: يُحذف عند الفتح، ولا يُضاف بند جديد ما دام موجودًا */
 const blank=i=>!i.n.trim()&&!i.a&&!i.w.some(v=>v);
 const round=v=>Math.round(v*100)/100, spent=i=>round(i.w.reduce((s,v)=>s+v,0));
@@ -315,7 +373,7 @@ async function press(c){
   if(c){b.textContent=c==='del'?'⌫':c;if(c==='del')b.setAttribute('aria-label','مسح');b.onclick=()=>press(c)}
   $('pad').append(b)});
 addEventListener('keydown',e=>{if($('lock').hidden)return;if(/^\d$/.test(e.key))press(e.key);else if(e.key==='Backspace')press('del')});
-async function lock(){if(!D)return;$('ask').hidden=$('close').hidden=true;pot=null;C=null;$('mv-log').replaceChildren();$('ex-l').replaceChildren();$('ex-a').value=$('ex-n').value='';const p=chain;D=null;key=null;$('groups').replaceChildren();$('salary').value='';$('toast').hidden=true;undo=null;await p;lockScreen('open')}
+async function lock(){if(!D)return;$('ask').hidden=$('close').hidden=true;pot=null;C=null;edit=false;$('mv-log').replaceChildren();$('ex-l').replaceChildren();$('hs-t').replaceChildren();$('hs-d').replaceChildren();sel=null;$('ex-a').value=$('ex-n').value='';const p=chain;D=null;key=null;$('groups').replaceChildren();$('salary').value='';$('toast').hidden=true;undo=null;await p;lockScreen('open')}
 
 /* ===== الصفحة ===== */
 function show(){$('lock').hidden=true;$('app').hidden=false;render();scrollTo(0,0)}
@@ -327,7 +385,7 @@ function amount(i,read,write){
   i.onkeydown=e=>{if(e.key==='Enter')i.blur()};
 }
 function render(){
-  rows=[];pots();extras();
+  rows=[];when();pots();extras();
   amount($('salary'),()=>D.salary,v=>D.salary=v);
   $('groups').replaceChildren(...GROUPS.map(([g,title])=>{
     const s=document.createElement('section');s.className='group';
@@ -339,7 +397,7 @@ function render(){
     D[g].forEach(it=>l.append(row(g,it)));
     const a=document.createElement('button');a.className='add';a.textContent='+ أضف بندًا';
     a.onclick=()=>{const e=D[g].findIndex(blank);if(e>=0)return l.children[e].querySelector('.nm').focus();
-      const it={n:'',a:0,w:[0,0,0,0]};D[g].push(it);const r=row(g,it);a.before(r);r.querySelector('.nm').focus();totals();save()};
+      const it={id:uid(),n:'',a:0,w:[0,0,0,0]};D[g].push(it);const r=row(g,it);a.before(r);r.querySelector('.nm').focus();totals();save()};
     l.append(a);s.append(h,l);return s}));
   const b=get(LAST);
   $('bk-last').textContent=b?'آخر نسخة احتياطية: '+b:'لم تأخذ نسخة احتياطية بعد.';
@@ -375,7 +433,7 @@ function totals(){
   const out=Math.round(GROUPS.reduce((s,[g])=>s+sum(g),0)*100)/100, xt=extraSum(), left=round(D.salary-out-xt);
   const real=g=>round(D[g].reduce((s,i)=>s+spent(i),0)), act=round(GROUPS.reduce((s,[g])=>s+real(g),0)), over=round(out-act);
   GROUPS.forEach(([g])=>{$('t-'+g).textContent=fmt(sum(g));$('r-'+g).textContent=fmt(real(g))});
-  rows.forEach(o=>o.update());
+  rows.forEach(o=>o.update());hist();
   $('ac-v').textContent=fmt(act);$('sp-l').textContent=over<0?'تجاوز المخطط':'الفائض';$('sp-v').textContent=fmt(Math.abs(over));$('sp').classList.toggle('minus',over<0);
   $('left').classList.toggle('over',left<0);
   $('lf-l').textContent=left<0?'المصروفات زادت على الراتب بـ':'الباقي من الراتب';
@@ -404,6 +462,45 @@ $('ex-y').onclick=()=>{
   if(!ex){toast('اكتب المبلغ أولًا.');return $('ex-a').focus()}
   D.extra.unshift({n:$('ex-n').value.trim(),a:ex,d:today()});document.activeElement.blur();extras();totals();save();
 };
+
+/* ===== موعد الشهر: تجهيز، ثم شهر جارٍ من start إلى ما قبل end ===== */
+const day=t=>{const [y,m,d]=t.split('-').map(Number);return new Date(y,m-1,d)}, iso=d=>d.toLocaleDateString('en-CA');
+const days=(a,b)=>Math.round((day(b)-day(a))/864e5), dm=t=>t.split('-').reverse().join('/');
+const next=(t,n)=>{const d=day(t),y=d.getFullYear(),m=d.getMonth()+1;return iso(new Date(y,m,Math.min(n,new Date(y,m+1,0).getDate())))};
+const count=n=>n===1?'يوم واحد':n===2?'يومان':n<=10?`${n} أيام`:`${n} يومًا`;
+const recorded=()=>round(GROUPS.reduce((s,[g])=>s+D[g].reduce((t,i)=>t+spent(i),0),0)+extraSum());
+const zero=()=>{GROUPS.forEach(([g])=>D[g].forEach(i=>i.w=[0,0,0,0]));D.extra=[]};
+let edit=false,pay=0;
+function when(){
+  const t=today(), el=(n,x,c)=>{const e=document.createElement(n);e.textContent=x;if(c)e.className=c;return e};
+  const live=D.begun, due=!live&&D.start<=t, over=live&&t>=D.end, box=$('wh-t'), line=(x,b,fn)=>{const l=el('div','','line'),k=el('button',b,'link');k.onclick=fn;l.append(el('span',x),k);return l};
+  const change=()=>{edit=!edit;when();if(edit)$('wh-d').value=D.start};
+  $('when').classList.toggle('card',!live||over||edit);$('month').hidden=!live;$('wh-e').hidden=!edit;$('wh-p').hidden=!due||edit;
+  if(over)box.replaceChildren(el('b','انتهى شهرك'),line('إذا نزل راتبك فابدأ الشهر الجديد.','بدء شهر جديد',()=>$('month').click()));
+  else if(live)box.replaceChildren(line(`من ${dm(D.start)} · باقي ${count(days(t,D.end))}`,'تغيير الموعد',change));
+  else if(due){box.replaceChildren(el('b','هل نزل راتبك؟'),line('تأكد من المبلغ ثم ابدأ شهرك الأول.','تغيير الموعد',change));if(document.activeElement!==$('wh-s')){pay=D.salary;amount($('wh-s'),()=>pay,v=>pay=v)}}
+  else box.replaceChildren(el('b','مرحلة التجهيز'),line(`شهرك الأول يبدأ يوم ${dm(D.start)}، وباقي ${count(days(t,D.start))}. عدّل ما تشاء حتى ذلك الوقت.`,'تغيير الموعد',change));
+}
+function begin(clear){
+  const old=JSON.stringify(D);D.salary=pay;if(clear)zero();D.begun=1;if(today()>=D.end)advance();render();save();
+  toast('بدأ شهرك الأول.','تراجع',()=>{D=JSON.parse(old);render();save()},15000);
+}
+$('wh-go').onclick=()=>{
+  if(!pay)return toast('اكتب مبلغ الراتب أولًا.');
+  if(!recorded())return begin(false);
+  ask(`سجّلت أثناء التجهيز مصروفًا مجموعه ${fmt(recorded())} ريال. هل نصفّره لتبدأ من جديد، أم تبقيه ضمن هذا الشهر؟`,'صفّره',()=>{if(D)begin(true)},'أبقه',()=>{if(D)begin(false)});
+};
+$('wh-y').onclick=()=>{
+  const v=$('wh-d').value;if(!/^\d{4}-\d\d-\d\d$/.test(v))return toast('اختر التاريخ أولًا.');
+  D.start=v;D.day=day(v).getDate();D.end=next(v,D.day);if(v>today())D.begun=0;edit=false;render();save();
+};
+/* موعد الشهر التالي: من نهاية المنتهي إن حان وقته، ومن اليوم إن أُنهي مبكرًا */
+function advance(){
+  const t=today();
+  if(t>=D.end){do{D.start=D.end;D.end=next(D.end,D.day)}while(D.end<=t)}
+  else if(days(t,D.end)<=10){D.start=t;D.end=next(D.end,D.day)}
+  else{D.start=t;D.day=day(t).getDate();D.end=next(t,D.day)}
+}
 
 /* ===== الادخار والطوارئ ===== */
 const POTS={save:'الادخار',emer:'الطوارئ'};
@@ -451,20 +548,71 @@ function closeFields(){
 }
 function closeWarn(){
   const t=round(C.save+C.emer),over=t>C.left;$('cl-w').classList.toggle('warn',over);
-  $('cl-w').textContent=over?`المجموع ${fmt(t)} أكثر من الباقي معك.`:'سيُصفّر المصروف الفعلي وخارج الحسبان، ويبقى الراتب والمخطط كما هما.';
+  $('cl-w').textContent=over?`المجموع ${fmt(t)} أكثر من الباقي معك.`:'سيُصفّر المصروف الفعلي وخارج الحسبان، ويبقى المخطط كما هو. وتُحفظ التفاصيل في «الشهور السابقة».';
 }
-$('month').onclick=()=>{C={paid:false};$('cl-p').checked=false;closeCalc();$('close').hidden=false;$('cl-n').focus()};
+const openClose=()=>{C={paid:false};$('cl-m').value=monthName();C.pay=D.salary;amount($('cl-ns'),()=>C.pay,v=>C.pay=v);$('cl-p').checked=false;closeCalc();$('close').hidden=false;$('cl-n').focus()};
+$('month').onclick=()=>today()<D.end?ask(`شهرك لم ينتهِ بعد. ينتهي يوم ${dm(D.end)}، وباقي ${count(days(today(),D.end))}. هل تريد إنهاءه الآن؟`,'أنهِه الآن',()=>{if(D)openClose()}):openClose();
 $('cl-p').onchange=()=>{C.paid=$('cl-p').checked;closeCalc()};
 $('cl-as').onclick=()=>{C.save=C.left;C.emer=0;closeFields()};$('cl-ae').onclick=()=>{C.emer=C.left;C.save=0;closeFields()};
 $('cl-n').onclick=()=>{$('close').hidden=true};
 $('cl-y').onclick=()=>{
   if(!D||$('close').hidden)return;
   const old=JSON.stringify(D);$('close').hidden=true;
+  D.past.unshift({...snap(C.paid),m:$('cl-m').value.trim()||monthName(),s:D.start,d:today(),save:C.save,emer:C.emer});D.past.length=Math.min(D.past.length,120);
   Object.keys(POTS).forEach(p=>{if(C[p])post(p,C[p],true)});
-  GROUPS.forEach(([g])=>D[g].forEach(i=>i.w=[0,0,0,0]));D.months++;D.hand=0;D.extra=[];
+  zero();D.salary=C.pay;D.months++;D.hand=0;advance();
   render();save();scrollTo(0,0);
   toast('بدأ شهر جديد.','تراجع',()=>{D=JSON.parse(old);render();save()},15000);
 };
+
+/* ===== الشهور السابقة ===== */
+/* اسم الشهر من منتصفه: ما يبدأ يوم 27 ديسمبر اسمه يناير، وما يبدأ يوم 1 اسمه شهره. وله أن يغيّره */
+const monthName=()=>{const d=day(D.start);d.setDate(d.getDate()+14);return d.toLocaleDateString('ar-u-nu-latn-ca-gregory',{month:'long',year:'numeric'}).replace(/[\u200e\u200f]/g,'')};
+/* صورة الشهر الحالي. x المصروف الفعلي للبند، وبند الادخار ليس مصروفًا فلا يدخل */
+const snap=paid=>({salary:D.salary,extra:D.extra.map(e=>({...e})),items:GROUPS.flatMap(([g])=>D[g]).filter(i=>!saving(i)&&!blank(i)).map(i=>({id:i.id,n:i.n,a:i.a,x:spent(i)||(paid?i.a:0),w:[...i.w]}))});
+const total=l=>round(l.reduce((s,v)=>s+v,0));
+let sel=null;
+/* صفوف المقارنة: البند هو نفسه إن تطابق id، وإلا فإن تطابق الاسم (حُذف ثم أُضيف من جديد). الاسم المعروض هو الأحدث */
+function compare(cols){
+  const out=[], key=n=>n.trim().replace(/\s+/g,' ');
+  cols.forEach((c,k)=>{
+    const rest=c.items.filter(i=>{const o=out.find(o=>o.ids.has(i.id)&&!o.c[k]);if(o)o.c[k]=i;return !o});
+    rest.forEach(i=>{
+      const o=key(i.n)&&out.find(o=>!o.c[k]&&key(o.n)===key(i.n));
+      if(o){o.c[k]=i;o.ids.add(i.id)}else{const c=[];c[k]=i;out.push({n:i.n,ids:new Set([i.id]),c})}});
+  });
+  return out;
+}
+function hist(){
+  const P=D.past, el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+  $('hs-p').textContent=P.length?'المصروف الفعلي لكل بند. السهم يبيّن الفرق عن الشهر الذي قبله، ويظهر «المخطط» إذا غيّرته. اضغط اسم الشهر لتفاصيله.':'عندما تضغط «بدء شهر جديد» تُحفظ تفاصيل الشهر المنتهي هنا، فتقارن بين الشهور.';
+  $('hs-s').hidden=!P.length;if(!P.includes(sel))sel=null;
+  if(P.length){
+    const cols=[snap(false),...P], h=el('tr');h.append(el('th','البند'),el('th','هذا الشهر'));
+    P.forEach(m=>{const t=el('th'),b=el('button',m.m);b.setAttribute('aria-expanded',sel===m);b.onclick=()=>{sel=sel===m?null:m;hist();if(sel)$('hs-d').scrollIntoView({block:'nearest'})};t.append(b);h.append(t)});
+    /* up: هل الزيادة سيئة؟ لا فرق للشهر الحالي لأنه لم يكتمل */
+    const line=(name,v,up,cls,over,plan)=>{const tr=el('tr',null,cls);const th=el('th',name);th.scope='row';tr.append(th);
+      v.forEach((x,k)=>{const td=el('td',null,over&&over(k)?'over':'');td.append(el('span',x==null?'—':fmt(x),'num'));
+        const d=k&&x!=null&&v[k+1]!=null?round(x-v[k+1]):0;
+        if(d)td.append(el('small',`${d>0?'▲':'▼'} ${fmt(Math.abs(d))}`,(d>0)===up?'up':'down'));
+        const a=plan&&plan(k),z=plan&&plan(k+1);if(a!=null&&z!=null&&a!==z)td.append(el('small',`المخطط ${fmt(a)}`));tr.append(td)});return tr};
+    const all=c=>total([...c.items.map(i=>i.x),...c.extra.map(e=>e.a)]);
+    const th=el('thead'),tb=el('tbody');th.append(h);
+    compare(cols).forEach(o=>tb.append(line(o.n||'بند بلا اسم',cols.map((_,k)=>o.c[k]?o.c[k].x:null),true,'',k=>o.c[k]&&o.c[k].x>o.c[k].a,k=>o.c[k]?o.c[k].a:null)));
+    tb.append(line('خارج الحسبان',cols.map(c=>total(c.extra.map(e=>e.a))),true),
+      line('مجموع المصروف',cols.map(all),true,'tot'),line('الراتب',cols.map(c=>c.salary),false),line('الباقي',cols.map(c=>round(c.salary-all(c))),false,'tot',k=>cols[k].salary<all(cols[k])),
+      line('إلى الادخار',cols.map((c,k)=>k?c.save:null),false),line('إلى الطوارئ',cols.map((c,k)=>k?c.emer:null),false));
+    $('hs-t').replaceChildren(th,tb);
+  }else $('hs-t').replaceChildren();
+  const box=$('hs-d');box.hidden=!sel;box.replaceChildren();if(!sel)return;
+  const m=sel, ul=el('ul'), add=(n,sub,v)=>{const li=el('li'),a=el('span',n);if(sub)a.append(el('small',sub));li.append(a,el('span',v,'num'));ul.append(li)};
+  m.items.forEach(i=>{const w=i.w.map((v,k)=>v?`أسبوع ${k+1}: ${fmt(v)}`:'').filter(Boolean).join('، ');
+    add(i.n||'بند بلا اسم',`المخطط ${fmt(i.a)}${w?' · '+w:i.x?' · دُفع كاملًا':''}`,fmt(i.x))});
+  m.extra.forEach(e=>add(e.n||'مصروف','خارج الحسبان · '+e.d.split('-').slice(1).reverse().join('/'),fmt(-e.a)));
+  const x=el('button','حذف هذا الشهر من السجل');
+  x.onclick=()=>{const i=D.past.indexOf(m);D.past.splice(i,1);hist();save();toast(`حُذف ${m.m} من السجل. رصيد الادخار والطوارئ لم يتغير.`,'تراجع',()=>{D.past.splice(i,0,m);hist();save()})};
+  box.append(el('h3',m.m));if(m.s)box.append(el('small',`من ${dm(m.s)} إلى ${dm(m.d)}`));box.append(ul,x);
+}
 
 /* ===== رسائل ===== */
 let undo=null,tt=0;
@@ -472,10 +620,8 @@ function toast(text,btn,fn,ms=6000){
   clearTimeout(tt);const [s,b]=$('toast').children;s.textContent=text;b.hidden=!btn;b.textContent=btn||'';undo=fn||null;
   $('toast').hidden=false;tt=setTimeout(()=>$('toast').hidden=true,ms)}
 $('toast').lastElementChild.onclick=()=>{$('toast').hidden=true;if(undo&&D)undo();undo=null};
-function ask(text,yes,fn){$('ask').querySelector('p').textContent=text;$('ask-y').textContent=yes;$('ask').hidden=false;$('ask-n').focus();
-  $('ask-y').onclick=()=>{$('ask').hidden=true;fn()}}
-$('ask-n').onclick=()=>$('ask').hidden=true;
-
+function ask(text,yes,fn,no='إلغاء',nofn){$('ask').querySelector('p').textContent=text;$('ask-y').textContent=yes;$('ask-n').textContent=no;$('ask').hidden=false;$('ask-n').focus();
+  $('ask-y').onclick=()=>{$('ask').hidden=true;fn()};$('ask-n').onclick=()=>{$('ask').hidden=true;if(nofn)nofn()}}
 /* ===== النسخة الاحتياطية ===== */
 $('backup').onclick=async()=>{
   const day=new Date().toLocaleDateString('en-CA'), name=`budget-backup-${day}.json`;
@@ -489,10 +635,16 @@ $('backup').onclick=async()=>{
 function clean(o){
   if(!o||o.app!=='budget'||!o.data)throw 0;
   const num=v=>typeof v==='number'&&isFinite(v)&&v>=0?Math.min(v,1e9):0;
-  const list=l=>{if(!Array.isArray(l))throw 0;return l.slice(0,200).map(i=>({n:String(i.n??'').slice(0,40),a:num(i.a),w:[0,1,2,3].map(k=>num(Array.isArray(i.w)?i.w[k]:0))}))};
+  const id=v=>/^[\w+\/=]{6,20}$/.test(v)?v:'', week=w=>[0,1,2,3].map(k=>num(Array.isArray(w)?w[k]:0));
+  const list=l=>{if(!Array.isArray(l))throw 0;return l.slice(0,200).map(i=>({id:id(i.id),n:String(i.n??'').slice(0,40),a:num(i.a),w:week(i.w)}))};
   const x=o.data, log=(Array.isArray(x.log)?x.log:[]).slice(0,300).filter(e=>e&&(e.p==='save'||e.p==='emer')&&isFinite(e.a)).map(e=>({d:String(e.d).slice(0,10),p:e.p,a:+e.a,m:e.m?1:0}));
-  return{salary:num(x.salary),fixed:list(x.fixed),semi:list(x.semi),save:num(x.save),emer:num(x.emer),months:num(x.months),hand:num(x.hand),named:x.named?1:0,log,
-    extra:(Array.isArray(x.extra)?x.extra:[]).slice(0,300).map(e=>({n:String(e.n??'').slice(0,40),a:num(e.a),d:String(e.d??'').slice(0,10)}))};
+  const date=v=>/^\d{4}-\d\d-\d\d$/.test(v)?v:'';
+  const ext=l=>(Array.isArray(l)?l:[]).slice(0,300).map(e=>({n:String(e.n??'').slice(0,40),a:num(e.a),d:String(e.d??'').slice(0,10)}));
+  const past=(Array.isArray(x.past)?x.past:[]).slice(0,120).map(m=>({m:String(m.m??'').slice(0,24),d:date(m.d),s:date(m.s),salary:num(m.salary),save:num(m.save),emer:num(m.emer),extra:ext(m.extra),
+    items:(Array.isArray(m.items)?m.items:[]).slice(0,400).map(i=>({id:id(i.id),n:String(i.n??'').slice(0,40),a:num(i.a),x:num(i.x),w:week(i.w)}))}));
+  const dated=!!(date(x.start)&&date(x.end)&&num(x.day));
+  return{past,start:dated?x.start:'',end:dated?x.end:'',day:dated?Math.min(31,num(x.day)):0,begun:dated&&x.begun?1:0,salary:num(x.salary),fixed:list(x.fixed),semi:list(x.semi),save:num(x.save),emer:num(x.emer),months:num(x.months),hand:num(x.hand),named:x.named?1:0,log,
+    extra:ext(x.extra)};
 }
 $('restore').onclick=$('lk-restore').onclick=()=>$('file').click();
 $('file').onchange=async e=>{
@@ -510,7 +662,7 @@ $('forgot').onclick=()=>ask('لا يمكن استرجاع الرمز. تستطي
 
 /* تُقفل بعد دقيقة خارج الصفحة، أو إذا تغيّرت البيانات من نافذة أخرى */
 let away=0;
-document.addEventListener('visibilitychange',()=>{if(document.hidden)away=Date.now();else if(away&&Date.now()-away>60000)lock()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)away=Date.now();else if(away&&Date.now()-away>60000)lock();else if(D&&!$('app').hidden)when()});
 addEventListener('pageshow',e=>{if(e.persisted)lock()});
 addEventListener('storage',e=>{if(e.key===KEY)lock()});
 
