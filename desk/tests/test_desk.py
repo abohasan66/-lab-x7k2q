@@ -204,7 +204,7 @@ def test_late_candle_hits_stop(frames, tmp_path, monkeypatch):
 def test_new_stock_needs_pure_liquid_and_winning_rule():
     from desk.engine.summary_page import candidates
     stocks = {"1": {"pure": True, "val": 10}, "2": {"pure": False, "val": 10}, "3": {"pure": True, "val": 1}}
-    sig = {c: [["good", "دخول"]] for c in stocks}
+    sig = {c: ["good"] for c in stocks}
     assert candidates(sig, ["good"], stocks, LIMITS) == ["1"]
     assert candidates(sig, [], stocks, LIMITS) == []
-    assert candidates({"1": [["good", "خروج"]]}, ["good"], stocks, LIMITS) == []
+    assert candidates({"1": ["failed"]}, ["good"], stocks, LIMITS) == []

@@ -46,12 +46,12 @@ def facts():
 
 
 def rule_signals(frames, chosen, last):
-    """إشارة كل قاعدة على كل سهم في آخر جلسة: دخول أو خروج."""
+    """إشارات الدخول في آخر جلسة. شرط الخروج يخص من دخل بالقاعدة نفسها، فلا يُعرض على مالك السهم."""
     out = {}
     for sid, saved in chosen.items():
         for code, s in core.signals(frames, sid, saved["params"]).items():
-            if s.index[-1] == last and (s.entry.iloc[-1] or s.exit.iloc[-1]):
-                out.setdefault(code, []).append([sid, "دخول" if s.entry.iloc[-1] else "خروج"])
+            if s.index[-1] == last and s.entry.iloc[-1]:
+                out.setdefault(code, []).append(sid)
     return out
 
 
@@ -59,7 +59,7 @@ def candidates(signals, win, stocks, limits):
     """سهم جديد يظهر فقط إذا كان نقيًا وسائلًا وأعطته قاعدة ناجحة إشارة دخول."""
     return sorted(c for c, items in signals.items()
                   if c in stocks and stocks[c]["pure"] and (stocks[c]["val"] or 0) * 1e6 >= limits["min_avg_value"]
-                  and any(sid in win and kind == "دخول" for sid, kind in items))
+                  and any(sid in win for sid in items))
 
 
 def site_verdict():
@@ -118,7 +118,7 @@ function card(c){
   a.append(el('p','','آخر إغلاق '+f(s.px)+' ('+p(s.chg)+')، وفي 20 جلسة '+p(s.chg20)+'.'+(s.day<D.day?' آخر تداول له '+s.day+'.':'')));
   a.append(el('p','',s.px<s.lo?'تنبيه: أغلق تحت أدنى سعر في 20 جلسة ('+f(s.lo)+').':s.px>s.hi?'أغلق فوق أعلى سعر في 20 جلسة ('+f(s.hi)+').':'يتحرك بين '+f(s.lo)+' و'+f(s.hi)+' منذ 20 جلسة.'));
   const sig=D.signals[c]||[],j=D.journal[c]||[];
-  a.append(el('p','',!s.pure?'قواعد الفريق لا تفحص هذا السهم لأنه خارج القائمة النقية.':sig.length?'القواعد: '+sig.map(x=>D.rules[x[0]].n+' تعطي إشارة '+x[1]+(D.rules[x[0]].win?'':' (قاعدة لم تنجح في الاختبار)')).join('، ')+'.':'القواعد: لا إشارة عليه اليوم.'));
+  a.append(el('p','',!s.pure?'قواعد الفريق لا تفحص هذا السهم لأنه خارج القائمة النقية.':sig.length?'القواعد: '+sig.map(x=>D.rules[x].n+' تعطي إشارة دخول'+(D.rules[x].win?'':' (قاعدة لم تنجح في الاختبار)')).join('، ')+'.':'القواعد: لا إشارة دخول عليه اليوم.'));
   if(j.length)a.append(el('p','','الموقع: عليه '+(j.length===1?'إشارة قائمة':j.length+' إشارات قائمة')+' في السجل الحي، بسعر دخول '+f(j[0].t)+' ووقف '+f(j[0].s)+'.'));
   const g=el('div','two');
   for(const[k,x]of[['q','عدد أسهمك (اختياري)'],['b','سعر شرائك (اختياري)']]){
@@ -169,7 +169,7 @@ def build():
     broad = sum(d.Close.iloc[-1] > d.SMA50.iloc[-1] for d in frames.values()) / len(frames)
     if new:
         fresh = "".join(f'<p><b>{e(stocks[c]["n"])}</b> <bdi>{c}</bdi>: إغلاق {stocks[c]["px"]:.2f}، ووقف تقريبي {stocks[c]["stop"]:.2f}. '
-                        f'إشارة من: {e("، ".join(core.strategy(s).NAME for s, k in signals[c] if s in win and k == "دخول"))}.</p>' for c in new)
+                        f'إشارة من: {e("، ".join(core.strategy(s).NAME for s in signals[c] if s in win))}.</p>' for c in new)
     else:
         why = "لم تنجح أي قاعدة في الاختبار بعد" if not win else "لم تعطِ القواعد الناجحة إشارة دخول اليوم"
         fresh = f'<p><b>لا يوجد سهم جديد يستحق الدخول اليوم.</b></p><p>السبب: {why}. حين يتغير ذلك يظهر السهم هنا.</p>'
