@@ -129,7 +129,7 @@ def engine(tmp_path, monkeypatch):
     monkeypatch.setattr(pe, "closed_days", lambda: {str(d.date()) for d in market.index})
 
     def upto(n):
-        day = market.index[-n]
+        day = market.index[-n - 1]      # آخر جلسة في الملفات قد تنقصها شموع بعض الأسهم
         monkeypatch.setattr(pe.data, "load", lambda: ({c: d.loc[:day] for c, d in full.items()}, market.loc[:day]))
         return pe.run()[0]
     return pe, upto, tmp_path
@@ -176,6 +176,8 @@ def test_dividend_adjusts_but_correction_does_not(frames):
 def test_unconfirmed_session_is_skipped():
     from desk.engine.paper_engine import complete_days
     full, market = data.load()
+    market = market.iloc[:-1]
+    full = {c: d.loc[:market.index[-1]] for c, d in full.items()}
     day = market.index[-1]
     assert complete_days(market, full, set())[-1] < day
     assert complete_days(market, full, {str(day.date())})[-1] == day
