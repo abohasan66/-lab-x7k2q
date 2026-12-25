@@ -183,6 +183,19 @@ def movers_from_frames(frames, names, limit=7):
             "value": sorted(rows, key=lambda r: -r["value"])[:limit]}
 
 
+def short_names():
+    """الاسم المختصر لكل رمز: قائمتي، ثم القائمة النقية، ثم short_names.csv لبقية السوق الرئيسية."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    out = {}
+    for f in ("short_names.csv", C.UNIVERSE_FILE):
+        p = os.path.join(here, f)
+        if os.path.exists(p):
+            x = pd.read_csv(p, dtype={"code": str}, encoding="utf-8-sig")
+            out.update({c.strip(): n.strip() for c, n in zip(x["code"], x["name"])})
+    out.update(dict(C.WATCHLIST))
+    return out
+
+
 def movers_html(mv, sk, mkt, uni_codes, mine, asof=None, src=None):
     if not sk and not mv:
         return ""
@@ -191,6 +204,11 @@ def movers_html(mv, sk, mkt, uni_codes, mine, asof=None, src=None):
     def num(x):
         try: return float(x)
         except Exception: return None
+    from html import escape
+    short = short_names()
+    def label(c, full):
+        # سهم جديد ليس في ملفاتنا: نختصر الاسم الرسمي بحذف «شركة» وما بعد الشرطة
+        return escape(short.get(c) or str(full).split(" - ")[0].removeprefix("شركة ").strip() or c)
     h = ""
     if sk:
         ch = num(sk["chg"]); cls = "pos" if (ch or 0) >= 0 else "neg"
@@ -237,7 +255,7 @@ def movers_html(mv, sk, mkt, uni_codes, mine, asof=None, src=None):
                 else:
                     last = "—" if chg is None else f"{chg:+.2f}%"; lc = "pos" if (chg or 0) > 0 else ("neg" if (chg or 0) < 0 else "")
                 px = num(r.get("price"))
-                tr += (f'<tr><td><span class="rk r{i}">{i}</span></td><td class="nm"><b>{r.get("name", c)}</b><small>{c}{tag(c)}</small></td>'
+                tr += (f'<tr><td><span class="rk r{i}">{i}</span></td><td class="nm"><b>{label(c, r.get("name", c))}</b><small>{c}{tag(c)}</small></td>'
                        f'<td class="px">{"—" if px is None else fmt(px)}</td><td class="lst {lc}">{last}</td></tr>')
             chips += f'<button class="{"on" if first else ""}" data-m="{k}">{lbl}</button>'
             tables += (f'<table class="mvt{" on" if first else ""}" id="m-{k}"><thead><tr><th></th><th>الرمز</th><th>السعر</th><th>{hdr}</th></tr></thead>'
