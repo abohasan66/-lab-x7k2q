@@ -4,7 +4,7 @@ set -u
 mkdir -p site
 tmp=$(mktemp)
 git fetch -q --depth 1 origin trading-desk || { echo "trading team pages skipped"; exit 0; }
-for pair in site:desk summary:summary; do
+for pair in site:desk summary:summary trade:trade; do
   if git show "FETCH_HEAD:desk/reports/${pair%%:*}.html" > "$tmp" && [ -s "$tmp" ]; then
     cp "$tmp" "site/${pair##*:}.html"
   else
