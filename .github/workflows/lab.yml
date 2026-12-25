@@ -30,6 +30,8 @@ jobs:
           mkdir -p site
           cp stock_lab_report.html site/index.html
           python live.py --out site/live.html || echo "live page skipped"
+      - name: Add trading team page
+        run: bash desk_page.sh
       - name: Save journal and data
         run: |
           git config user.name "stock-lab-bot"
