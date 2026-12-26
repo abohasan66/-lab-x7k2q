@@ -74,6 +74,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .weeks .plus input,.weeks .plus select{height:46px;border:1px solid var(--line);border-radius:10px;background:var(--card);font:inherit;font-size:16.5px;color:var(--t1);min-width:0}
 .weeks .plus input{flex:1;text-align:center;font-weight:600}
 .weeks .plus select{flex:none;padding:0 8px}
+.weeks .shut{display:block;width:100%;min-height:44px;margin-top:8px;border:0;background:none;color:var(--gold);font-weight:600;font-size:16px}
 .weeks .plus .btn{flex:none;min-height:46px;padding:0 16px}
 .weeks .w4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .weeks label{font-size:14px;color:var(--t2);text-align:center}
@@ -413,6 +414,8 @@ function render(){
   totals();
 }
 let rows=[];
+/* pointerup لا يصل عند التمرير، فالتمرير لا يطوي شيئًا */
+addEventListener('pointerup',e=>{const o=rows.filter(o=>!o.w.hidden&&!o.r.contains(e.target));if(o.length&&!$('toast').contains(e.target))setTimeout(()=>o.forEach(o=>o.fold()),300)});
 /* البند الثابت (كالأقساط) والادخار: دفعه كاملًا طبيعي، فيظهر «مدفوع» لا «نفد» */
 function status(it,s,left,g){
   if(!s)return['',''];
@@ -448,11 +451,15 @@ function row(g,it){
     toast(`أُضيف ${fmt(v)} إلى ${it.n||'البند'}، أسبوع ${k+1}.`,'تراجع',()=>set(old));
   };
   plus.append(more,wk,put);w.append(plus,four);w.hidden=true;c.setAttribute('aria-expanded','false');
-  const open=on=>{if(on&&w.hidden)wk.value=thisWeek();w.hidden=!on;c.setAttribute('aria-expanded',on)};
-  c.onclick=()=>{const on=w.hidden;rows.forEach(o=>o.open(false));open(on)};
-  /* تنطوي بعد الكتابة، لا أثناء الانتقال بين أسبوع وآخر في البند نفسه ولا عند الخروج المؤقت من التطبيق، ولا ومبلغ جديد مكتوب لم يُضف بعد */
-  w.addEventListener('focusout',()=>setTimeout(()=>{if(!m&&!document.hidden&&!w.contains(document.activeElement))open(false)},250));
-  rows.push({open,update(){
+  let turn=0; // يتغير مع كل فتح أو طي، فلا تطوي مهلة سابقة ما فُتح بعدها
+  const open=on=>{turn++;if(on&&w.hidden)wk.value=thisWeek();w.hidden=!on;c.setAttribute('aria-expanded',on)};
+  c.onclick=()=>{const on=w.hidden;rows.forEach(o=>o.fold());if(on)open(true)};
+  /* الطي: عند الانتهاء من الكتابة أو لمس مكان آخر أو زر الطي. المبلغ الجديد المكتوب يُضاف أولًا فلا يضيع.
+     لا يُطوى أثناء التنقل داخل البند نفسه، ولا عند الخروج المؤقت من التطبيق. المهلة تسمح باكتمال اللمسة قبل تحرك الصفحة */
+  const fold=()=>{if(w.hidden||!D)return;if(m)put.click();else open(false)};
+  w.addEventListener('focusout',()=>{const n=turn;setTimeout(()=>{if(n===turn&&!document.hidden&&!w.contains(document.activeElement))fold()},300)});
+  const shut=el('button','shut');shut.textContent='طي الأسابيع ▲';shut.onclick=fold;w.append(shut);
+  rows.push({fold,r,w,update(){
     const s=spent(it),left=round(it.a-s),name=it.n||'البند';
     c.textContent=fmt(s);c.classList.toggle('zero',!s);
     const [state,text]=status(it,s,left,g);r.className='item '+state;use.hidden=!s;note.textContent=text;fill.style.width=(it.a?Math.min(100,s/it.a*100):100)+'%';
@@ -694,8 +701,11 @@ $('forgot').onclick=()=>ask('لا يمكن استرجاع الرمز. تستطي
   ()=>{put(KEY,null);put(TRY,null);put(LAST,null);D=null;lockScreen('new')});
 
 /* تُقفل بعد دقيقة خارج الصفحة، أو إذا تغيّرت البيانات من نافذة أخرى */
+/* بعد غياب طويل تُحمّل الصفحة من جديد، فتصل التحديثات إلى اختصار الشاشة الرئيسية. الأرقام محفوظة أولًا بأول */
+const born=Date.now();
+const refresh=async()=>{await lock();if(navigator.onLine&&Date.now()-born>6e5)location.reload()};
 let away=0;
-document.addEventListener('visibilitychange',()=>{if(document.hidden)away=Date.now();else if(away&&Date.now()-away>60000)lock();else if(D&&!$('app').hidden)when()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)away=Date.now();else if(away&&Date.now()-away>60000)refresh();else if(D&&!$('app').hidden)when()});
 addEventListener('pageshow',e=>{if(e.persisted)lock()});
 addEventListener('storage',e=>{if(e.key===KEY)lock()});
 
