@@ -62,13 +62,17 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .item .ac{border:1.5px solid var(--gold-line);background:none}
 .item .ac.zero{color:var(--t3)}
 .item .ac[aria-expanded=true]{background:#fbf5e6}
-.item .ac.over{border-color:var(--neg);color:var(--neg)}
+/* حالة البند: --c لونها. أخضر دون النصف، أزرق من النصف، أحمر من ثلاثة أرباع، ورمادي إذا دُفع */
+.item.ok{--c:#1b8a3c}.item.half{--c:#1f6fd6}.item.low{--c:var(--neg)}.item.paid{--c:var(--t3)}
+.item .ac:not(.zero){border-color:var(--c);color:var(--c)}
+.use{display:flex;align-items:center;gap:10px;padding:0 14px 8px;font-size:14.5px;font-weight:600;color:var(--c)}
+.use div{flex:1;height:7px;border-radius:9px;background:var(--card2);overflow:hidden}
+.use i{display:block;height:100%;border-radius:9px;background:var(--c)}
+.use span{flex:none;min-width:150px;text-align:left}
 .weeks{background:#fbf5e6;padding:10px 14px 6px}
 .weeks .w4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .weeks label{font-size:14px;color:var(--t2);text-align:center}
 .weeks .w4 input{display:block;width:100%;height:44px;background:var(--card);border:1px solid var(--line);direction:ltr;text-align:center;font-weight:600;color:var(--t1);font-variant-numeric:tabular-nums}
-.weeks .end{padding:8px 0 4px;font-size:15.5px;font-weight:600}
-.weeks .end.over span{color:var(--neg)}
 .item .del{width:34px;height:44px;flex:none;border:0;background:none;color:var(--neg);font-size:22px;line-height:1}
 .add{width:100%;border:0;background:none;color:var(--gold);font-weight:600;padding:13px;min-height:48px}
 
@@ -404,6 +408,14 @@ function render(){
   totals();
 }
 let rows=[];
+/* البند الثابت (كالأقساط) والادخار: دفعه كاملًا طبيعي، فيظهر «مدفوع» لا «نفد» */
+function status(it,s,left,g){
+  if(!s)return['',''];
+  if(left<0)return['low',`نفد · تجاوزت بـ ${fmt(-left)}`];
+  if(!left)return g==='fixed'||saving(it)?['paid','مدفوع ✓']:['low','نفد'];
+  if(s*4>=it.a*3&&!saving(it))return['low',`قرب ينفد · باقي ${fmt(left)}`];
+  return[s*2>=it.a&&!saving(it)?'half':'ok',`باقي ${fmt(left)}`];
+}
 function row(g,it){
   const el=(t,c)=>{const e=document.createElement(t);if(c)e.className=c;return e};
   const r=el('div','item'),line=el('div','line'),n=el('input','nm'),a=el('input','am'),c=el('button','ac'),w=el('div','weeks');
@@ -411,22 +423,22 @@ function row(g,it){
   a.inputMode='decimal';a.placeholder='0';a.autocomplete='off';
   n.oninput=()=>{it.n=n.value;totals();save()};n.onkeydown=e=>{if(e.key==='Enter')a.focus()};
   amount(a,()=>it.a,v=>it.a=v);
-  const four=el('div','w4'),end=el('div','end'),rest=el('span'),x=el('button','del');
+  const four=el('div','w4'),use=el('div','use'),fill=el('i'),note=el('span'),x=el('button','del');
   ['الأول','الثاني','الثالث','الرابع'].forEach((t,k)=>{
     const l=el('label'),i=el('input');i.inputMode='decimal';i.placeholder='0';i.autocomplete='off';i.setAttribute('aria-label','مصروف الأسبوع '+t);
     amount(i,()=>it.w[k],v=>it.w[k]=v);l.append('أسبوع '+(k+1),i);four.append(l)});
   x.textContent='×';
   x.onclick=()=>{const i=D[g].indexOf(it);D[g].splice(i,1);render();save();
     toast(`حُذف ${it.n||'البند'}`,'تراجع',()=>{D[g].splice(i,0,it);render();save()})};
-  end.append(rest);w.append(four,end);w.hidden=true;c.setAttribute('aria-expanded','false');
+  {const t=el('div');t.append(fill);use.append(t,note)}w.append(four);w.hidden=true;c.setAttribute('aria-expanded','false');
   const open=on=>{w.hidden=!on;c.setAttribute('aria-expanded',on)};
   c.onclick=()=>{const on=w.hidden;rows.forEach(o=>o.open(false));open(on)};
   rows.push({open,update(){
     const s=spent(it),left=round(it.a-s),name=it.n||'البند';
-    c.textContent=fmt(s);c.classList.toggle('zero',!s);c.classList.toggle('over',left<0);end.classList.toggle('over',left<0);
-    rest.textContent=left<0?`تجاوزت المخطط بـ ${fmt(-left)}`:`المتبقي ${fmt(left)}`;
-    x.setAttribute('aria-label','حذف '+name);a.setAttribute('aria-label','المبلغ المخطط: '+name);c.setAttribute('aria-label',`المصروف الفعلي: ${name}، ${fmt(s)}`)}});
-  line.append(n,a,c,x);r.append(line,w);return r;
+    c.textContent=fmt(s);c.classList.toggle('zero',!s);
+    const [state,text]=status(it,s,left,g);r.className='item '+state;use.hidden=!s;note.textContent=text;fill.style.width=(it.a?Math.min(100,s/it.a*100):100)+'%';
+    x.setAttribute('aria-label','حذف '+name);a.setAttribute('aria-label','المبلغ المخطط: '+name);c.setAttribute('aria-label',`المصروف الفعلي: ${name}، ${fmt(s)}${s?'، '+text:''}`)}});
+  line.append(n,a,c,x);r.append(line,use,w);return r;
 }
 function totals(){
   const sum=g=>D[g].reduce((s,i)=>s+i.a,0);
