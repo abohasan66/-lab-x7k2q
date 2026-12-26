@@ -66,7 +66,7 @@ jobs:
       - id: d
         uses: actions/deploy-pages@v4
   next:
-    # تشغيل مستمر: يستدعي التحديث التالي ما دامت الجلسة مفتوحة (الأحد-الخميس، قبل 14:55 بتوقيت الرياض)
+    # تشغيل مستمر: يستدعي التحديث التالي ما دامت الجلسة مفتوحة (الأحد-الخميس، قبل 15:30 بتوقيت الرياض، حتى تصل شموع آخر الجلسة)
     needs: [guard, deploy]
     if: always() && needs.guard.outputs.go == 'true'
     runs-on: ubuntu-latest
@@ -79,7 +79,7 @@ jobs:
           H=$(TZ=Asia/Riyadh date +%H); M=$(TZ=Asia/Riyadh date +%M); D=$(TZ=Asia/Riyadh date +%u)
           MIN=$((10#$H*60+10#$M))
           # %u: الأحد=7، الاثنين=1 ... الخميس=4
-          if { [ "$D" -le 4 ] || [ "$D" -eq 7 ]; } && [ "$MIN" -ge 590 ] && [ "$MIN" -lt 895 ]; then
+          if { [ "$D" -le 4 ] || [ "$D" -eq 7 ]; } && [ "$MIN" -ge 590 ] && [ "$MIN" -lt 930 ]; then
             gh api -X POST "repos/${{ github.repository }}/actions/workflows/live.yml/dispatches" -f ref=main
             echo "dispatched next"
           else

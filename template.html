@@ -305,8 +305,10 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 .bnav button.on{color:#0d3d80;background:rgba(224,238,255,.85)}
 .sheet{position:fixed;inset:0;z-index:15;display:none}.sheet.open{display:block}
 .sh-bg{position:absolute;inset:0;background:rgba(0,0,0,.35)}
+.bnav .trade{flex:1.25;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;text-decoration:none;color:#10243f;font-size:12.5px;font-weight:700;white-space:nowrap;padding-bottom:6px}
+.bnav .trade i{font-style:normal;font-size:25px;line-height:1;width:54px;height:54px;margin-top:-28px;margin-bottom:3px;border-radius:50%;display:grid;place-items:center;background:#10243f;border:4px solid #fff;box-shadow:0 4px 14px rgba(16,36,63,.35)}
 .sh-box{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;padding:18px 14px calc(96px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.sh-item{border:0;background:#f3f5f8;border-radius:14px;padding:16px 10px;font:inherit;font-size:16.5px;font-weight:600;color:#1d2733}
+.sh-item{border:0;background:#f3f5f8;border-radius:14px;padding:16px 10px;font:inherit;font-size:16.5px;font-weight:600;color:#1d2733;text-align:center;text-decoration:none}
 .sh-item.on{background:#e3efff;color:#0d3d80}
 </style>
 </head>
@@ -330,6 +332,7 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 <main class="wrap">
 <section id="mkt" class="on">
   <h2>السوق</h2>
+  <a class="livelink" href="trade.html" style="display:block;text-align:center;background:#10243f;color:#fff;font-weight:700;padding:14px;border-radius:14px;margin-bottom:10px">💼 التداول الوهمي: جرّب بمئة ألف ريال وهمي</a>
   <a class="livelink" href="summary.html">📋 ملخصي: أسهمي فقط</a>
   <div id="mklive">{{MOVERS}}</div>
 </section>
@@ -580,6 +583,7 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 </section>
 </main>
 <div class="sheet" id="sheet"><div class="sh-bg"></div><div class="sh-box">
+  <a class="sh-item" href="budget.html">💰 ميزانيتي</a>
   <button class="sh-item" data-t="sum">📋 ملخصي</button>
   <button class="sh-item" data-t="team">🤖 فريق التداول</button>
   <button class="sh-item" data-t="live">📒 السجل الحي</button>
@@ -592,6 +596,7 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 <div class="bnav"><div class="bn-in">
   <button class="on" data-t="mkt"><i>📊</i>السوق</button>
   <button data-t="sig"><i>🔔</i>الإشارات</button>
+  <a class="trade" href="trade.html"><i>💼</i>تداول وهمي</a>
   <button data-t="itr"><i>⚡</i>اللحظي</button>
   <button data-t="stk"><i>⭐</i>أسهمي</button>
   <button id="bmore"><i>☰</i>المزيد</button>
