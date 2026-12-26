@@ -127,7 +127,7 @@ def build():
     fills = [[e(t["date"]), "الرئيسي" if t["account"] == "main" else "المراقبة", e(t["side"]), who(t["code"]),
               e(t["price"]), e(t["reason"])] for t in read_csv(TRADES)[-12:][::-1]]
     ideas = read_csv(os.path.join(REPORTS, "ideas.csv"))
-    states = {"new": "تنتظر الاختبار", "failed": "رسبت", "passed": "نجحت", "dropped": "استُبعدت"}
+    states = {"new": "تنتظر الاختبار", "failed": "رسبت", "passed": "نجحت", "dropped": "استُبعدت", "rejected": "لم تنجح", "waiting": "صفقاتها قليلة، تنتظر"}
     week = str((pd.Timestamp(main["last_date"]) - pd.Timedelta(days=4)).date())
     alerts = [x for x in read_text(ENGINE_LOG).splitlines() if ("تنبيه" in x or "خطأ" in x) and x[:10] >= week]
     if os.path.exists(STOP_FLAG):
