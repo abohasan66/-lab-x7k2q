@@ -65,11 +65,16 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 /* حالة البند: --c لونها. أخضر دون النصف، أزرق من النصف، أحمر من ثلاثة أرباع، ورمادي إذا دُفع */
 .item.ok{--c:#1b8a3c}.item.half{--c:#1f6fd6}.item.low{--c:var(--neg)}.item.paid{--c:var(--t3)}
 .item .ac:not(.zero){border-color:var(--c);color:var(--c)}
-.use{display:flex;align-items:center;gap:10px;padding:0 14px 8px;font-size:14.5px;font-weight:600;color:var(--c)}
+.use{display:flex;align-items:center;gap:10px;padding:0 14px 8px;font-size:16px;font-weight:700;color:var(--c)}
 .use div{flex:1;height:7px;border-radius:9px;background:var(--card2);overflow:hidden}
 .use i{display:block;height:100%;border-radius:9px;background:var(--c)}
-.use span{flex:none;min-width:150px;text-align:left}
-.weeks{background:#fbf5e6;padding:10px 14px 6px}
+.use span{flex:none;min-width:165px;text-align:left}
+.weeks{background:#fbf5e6;padding:12px 14px}
+.weeks .plus{display:flex;gap:8px;margin-bottom:10px}
+.weeks .plus input,.weeks .plus select{height:46px;border:1px solid var(--line);border-radius:10px;background:var(--card);font:inherit;font-size:16.5px;color:var(--t1);min-width:0}
+.weeks .plus input{flex:1;text-align:center;font-weight:600}
+.weeks .plus select{flex:none;padding:0 8px}
+.weeks .plus .btn{flex:none;min-height:46px;padding:0 16px}
 .weeks .w4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .weeks label{font-size:14px;color:var(--t2);text-align:center}
 .weeks .w4 input{display:block;width:100%;height:44px;background:var(--card);border:1px solid var(--line);direction:ltr;text-align:center;font-weight:600;color:var(--t1);font-variant-numeric:tabular-nums}
@@ -430,14 +435,28 @@ function row(g,it){
   x.textContent='×';
   x.onclick=()=>{const i=D[g].indexOf(it);D[g].splice(i,1);render();save();
     toast(`حُذف ${it.n||'البند'}`,'تراجع',()=>{D[g].splice(i,0,it);render();save()})};
-  {const t=el('div');t.append(fill);use.append(t,note)}w.append(four);w.hidden=true;c.setAttribute('aria-expanded','false');
-  const open=on=>{w.hidden=!on;c.setAttribute('aria-expanded',on)};
+  {const t=el('div');t.append(fill);use.append(t,note)}
+  /* مبلغ جديد يُجمع على مصروف الأسبوع. خانات الأسابيع تبقى لتصحيح الرقم نفسه */
+  const plus=el('div','plus'),more=el('input'),wk=el('select'),put=el('button','btn main');let m=0;
+  more.inputMode='decimal';more.placeholder='مبلغ جديد';more.autocomplete='off';put.textContent='أضف';wk.setAttribute('aria-label','الأسبوع');
+  [0,1,2,3].forEach(k=>wk.append(new Option('أسبوع '+(k+1),k)));
+  amount(more,()=>m,v=>m=v);more.onkeydown=e=>{if(e.key==='Enter')put.click()};
+  put.onclick=()=>{
+    if(!m){toast('اكتب المبلغ أولًا.');return more.focus()}
+    const k=+wk.value,v=m,set=x=>{it.w[k]=round(x);four.children[k].lastElementChild.value=it.w[k]?fmt(it.w[k]):'';totals();save()},old=it.w[k];
+    set(old+v);m=0;more.value='';if(w.contains(document.activeElement))document.activeElement.blur();open(false);
+    toast(`أُضيف ${fmt(v)} إلى ${it.n||'البند'}، أسبوع ${k+1}.`,'تراجع',()=>set(old));
+  };
+  plus.append(more,wk,put);w.append(plus,four);w.hidden=true;c.setAttribute('aria-expanded','false');
+  const open=on=>{if(on&&w.hidden)wk.value=thisWeek();w.hidden=!on;c.setAttribute('aria-expanded',on)};
   c.onclick=()=>{const on=w.hidden;rows.forEach(o=>o.open(false));open(on)};
+  /* تنطوي بعد الكتابة، لا أثناء الانتقال بين أسبوع وآخر في البند نفسه ولا عند الخروج المؤقت من التطبيق، ولا ومبلغ جديد مكتوب لم يُضف بعد */
+  w.addEventListener('focusout',()=>setTimeout(()=>{if(!m&&!document.hidden&&!w.contains(document.activeElement))open(false)},250));
   rows.push({open,update(){
     const s=spent(it),left=round(it.a-s),name=it.n||'البند';
     c.textContent=fmt(s);c.classList.toggle('zero',!s);
     const [state,text]=status(it,s,left,g);r.className='item '+state;use.hidden=!s;note.textContent=text;fill.style.width=(it.a?Math.min(100,s/it.a*100):100)+'%';
-    x.setAttribute('aria-label','حذف '+name);a.setAttribute('aria-label','المبلغ المخطط: '+name);c.setAttribute('aria-label',`المصروف الفعلي: ${name}، ${fmt(s)}${s?'، '+text:''}`)}});
+    x.setAttribute('aria-label','حذف '+name);more.setAttribute('aria-label','مبلغ جديد: '+name);a.setAttribute('aria-label','المبلغ المخطط: '+name);c.setAttribute('aria-label',`المصروف الفعلي: ${name}، ${fmt(s)}${s?'، '+text:''}`)}});
   line.append(n,a,c,x);r.append(line,use,w);return r;
 }
 function totals(){
@@ -482,6 +501,8 @@ const next=(t,n)=>{const d=day(t),y=d.getFullYear(),m=d.getMonth()+1;return iso(
 const count=n=>n===1?'يوم واحد':n===2?'يومان':n<=10?`${n} أيام`:`${n} يومًا`;
 const recorded=()=>round(GROUPS.reduce((s,[g])=>s+D[g].reduce((t,i)=>t+spent(i),0),0)+extraSum());
 const zero=()=>{GROUPS.forEach(([g])=>D[g].forEach(i=>i.w=[0,0,0,0]));D.extra=[]};
+/* رقم الأسبوع الحالي من 0 إلى 3، والرابع يمتد إلى نهاية الشهر */
+const thisWeek=()=>D.begun?Math.max(0,Math.min(3,Math.floor(days(D.start,today())/7))):0;
 let edit=false,pay=0;
 function when(){
   const t=today(), el=(n,x,c)=>{const e=document.createElement(n);e.textContent=x;if(c)e.className=c;return e};
