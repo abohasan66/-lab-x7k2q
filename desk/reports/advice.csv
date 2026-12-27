@@ -1,2 +1,4 @@
 kind,day,code,time,methods
 next,2026-12-24,4130,,site:breakout site:pullback site:macd site:obv site:pullrs site:rs
+next,2026-12-27,4130,,site:breakout site:fastcross site:turtle site:livermore site:rs desk:trend_s3
+live,2026-12-27,6017,11:15,vwappull volbreak lwvb

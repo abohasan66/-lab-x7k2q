@@ -1,5 +1,5 @@
 {
- "day": "2026-12-24",
+ "day": "2026-12-27",
  "rows": [
   {
    "kind": "next",
@@ -14,30 +14,66 @@
     "site:pullrs",
     "site:rs"
    ],
+   "status": "skipped",
+   "opened": 2.059999942779541,
+   "entry_day": "2026-12-27"
+  },
+  {
+   "kind": "next",
+   "day": "2026-12-27",
+   "code": "4130",
+   "time": "",
+   "methods": [
+    "site:breakout",
+    "site:fastcross",
+    "site:turtle",
+    "site:livermore",
+    "site:rs",
+    "desk:trend_s3"
+   ],
    "status": "pending"
+  },
+  {
+   "kind": "live",
+   "day": "2026-12-27",
+   "code": "6017",
+   "time": "11:15",
+   "methods": [
+    "vwappull",
+    "volbreak",
+    "lwvb"
+   ],
+   "entry": 7.28,
+   "entry_day": "2026-12-27",
+   "stop": 7.0616,
+   "target": 7.4984,
+   "status": "open",
+   "last": 7.27,
+   "held": 0
   }
  ],
  "signals": {
   "4130": [
    "site:breakout",
-   "site:pullback",
-   "site:macd",
-   "site:obv",
-   "site:pullrs",
-   "site:rs"
-  ],
-  "4003": [
-   "site:macd",
+   "site:fastcross",
    "site:turtle",
+   "site:livermore",
+   "site:rs",
+   "desk:trend_s3"
+  ],
+  "1304": [
+   "site:breakout",
+   "site:squeeze",
+   "site:obv",
    "site:rs"
   ],
-  "3007": [
-   "site:pullback",
-   "site:macd",
-   "site:pullrs"
+  "8260": [
+   "site:obv",
+   "site:crs_vol"
   ],
-  "2222": [
-   "site:elder"
+  "4165": [
+   "site:obv",
+   "site:turtle"
   ],
   "7203": [
    "site:rsi2"
@@ -45,26 +81,44 @@
   "4250": [
    "site:rsi2"
   ],
+  "8010": [
+   "site:elder"
+  ],
+  "7211": [
+   "site:rsi2"
+  ],
   "8150": [
    "site:holygrail"
   ],
-  "2110": [
-   "site:elder"
+  "1832": [
+   "site:adx"
+  ],
+  "6014": [
+   "site:rsi2"
+  ],
+  "6040": [
+   "site:fastcross"
+  ],
+  "4292": [
+   "desk:reversion_s3"
+  ],
+  "4150": [
+   "desk:dip_s3"
   ]
  },
  "past": {
   "next": {
-   "n": 947,
-   "win": 394,
-   "mean": -0.007366285422808794
+   "n": 950,
+   "win": 393,
+   "mean": -0.007617817159081449
   },
   "live": {
-   "n": 66,
-   "win": 24,
-   "mean": -0.011316756901702031
+   "n": 67,
+   "win": 25,
+   "mean": -0.011072143444783982
   }
  },
- "past_from": "2022-03-24",
+ "past_from": "2022-03-27",
  "live_from": "2026-09-17",
  "cost": 0.00556,
  "score": {
@@ -77,8 +131,18 @@
  "low": -0.03,
  "high": 0.01,
  "eq": {
-  "next": [],
-  "live": []
+  "next": [
+   [
+    "2026-12-27",
+    100000
+   ]
+  ],
+  "live": [
+   [
+    "2026-12-27",
+    99791.99
+   ]
+  ]
  },
  "breakeven": 0.5926666666666667
 }
