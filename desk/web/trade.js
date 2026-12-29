@@ -295,7 +295,7 @@ function draw() {
   const q = equity(), all = q - st.start, prev = [...st.eq].filter(x => x[0] < (lastDay() ? lastDay().day : '9')).pop(), t = now(), day = lastDay() && lastDay().day >= st.created.slice(0, 10) ? q - (prev ? prev[1] : st.start) : 0;
   $('tot').textContent = f(q); $('all').textContent = sg(all) + ' ريال (' + pc(all / st.start) + ')'; $('all').className = 'n ' + (all > .005 ? 'g' : all < -.005 ? 'l' : '');
   $('cash').textContent = f(Desk.free(st), 0); $('val').textContent = f(q - st.cash, 0); $('day').textContent = sg(day); $('day').className = 'n ' + (day > .005 ? 'g' : day < -.005 ? 'l' : '');
-  $('st').className = 'st' + (open(t) ? ' on' : ''); $('sttx').textContent = failed ? 'تعذر جلب الأسعار، نعرض آخر إغلاق' : (open(t) ? 'الجلسة مفتوحة' : 'السوق مغلق') + (px.asof ? ' · أسعار ' + short(px.asof.replace(' ', 'T')) : '');
+  $('st').className = 'st' + (open(t) ? ' on' : ''); $('sttx').textContent = failed ? 'تعذر جلب الأسعار، نعرض آخر إغلاق' : (open(t) ? 'الجلسة مفتوحة' : 'السوق مغلق') + (lastDay() && lastDay().final && !open(t) ? ' · إغلاق ' + short(lastDay().day) : px.asof ? ' · أسعار ' + short(px.asof.replace(' ', 'T')) : '');
   $('nosave').hidden = saved; $('say').textContent = SEC[sec].say; document.querySelectorAll('#sec button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === sec));
   document.querySelectorAll('.view').forEach(v => { v.hidden = v.id !== 'v-' + tab; }); document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === tab));
   ({ port, market, advice: adviceView, results })[tab]();

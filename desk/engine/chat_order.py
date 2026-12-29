@@ -7,9 +7,9 @@
 وهمي فقط. وقت الأمر هو وقت كتابته، والمنصة تنفذه بسعر السوق بعده حين تُفتح، مرة واحدة.
 """
 import argparse
-import base64
 import datetime as dt
 import json
+import os
 import subprocess
 import urllib.request
 
@@ -17,7 +17,7 @@ import pandas as pd
 
 from desk import data
 
-API = "repos/abohasan66/my-paper-trades/contents/orders.json"
+BOX = os.path.join(os.path.dirname(data.ROOT), "my-paper-trades")
 SITE = "https://abohasan66.github.io/-lab-x7k2q/px/"
 
 
@@ -58,23 +58,27 @@ def check(code, now, high):
     return {**json.loads(out.stdout), "signal": g}
 
 
-def gh(*args, body=None):
-    return subprocess.run(["gh", "api", *args], input=body, capture_output=True, text=True)
+def git(*args):
+    r = subprocess.run(["git", "-C", BOX, *args], capture_output=True, text=True)
+    if r.returncode:
+        raise SystemExit("لم يُسجل الأمر: " + r.stderr[-300:])
+    return r.stdout
 
 
 def send(order):
-    got = gh(API)
-    if got.returncode and "404" not in got.stderr:
-        raise SystemExit("تعذرت قراءة الأوامر: " + got.stderr)
-    old = json.loads(got.stdout) if not got.returncode else None
-    book = json.loads(base64.b64decode(old["content"])) if old else {"v": 1, "orders": []}
+    if not os.path.isdir(os.path.join(BOX, ".git")):
+        raise SystemExit(f"انسخ المستودع الخاص أولًا: git clone https://github.com/abohasan66/my-paper-trades {BOX}")
+    # المنصة تكتب trades.json في المستودع نفسه، فنبدأ دائمًا من آخر نسخة
+    git("fetch", "-q", "origin", "main")
+    git("reset", "-q", "--hard", "origin/main")
+    path = os.path.join(BOX, "orders.json")
+    with open(path, encoding="utf-8") as f:
+        book = json.load(f)
     book["orders"] = book["orders"][-150:] + [order]
-    body = {"message": f"أمر وهمي {order['id']}", "content": base64.b64encode(json.dumps(book, ensure_ascii=False, indent=1).encode()).decode()}
-    if old:
-        body["sha"] = old["sha"]
-    put = gh("-X", "PUT", API, "--input", "-", body=json.dumps(body))
-    if put.returncode:
-        raise SystemExit("لم يُسجل الأمر: " + put.stderr)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(book, f, ensure_ascii=False, indent=1)
+    git("commit", "-qam", f"أمر وهمي {order['id']}")
+    git("push", "-q", "origin", "HEAD:main")
     return order
 
 
