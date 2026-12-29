@@ -292,6 +292,57 @@ function report() {
   return L.join('\n');
 }
 $('send').onclick = async () => { try { await navigator.clipboard.writeText(report()); toast('نُسخت صفقاتك. الصقها الآن في محادثتك مع كلود.'); } catch (e) { toast('المتصفح منع النسخ.'); } };
+// الإرسال التلقائي: يكتب صفقات القسمين الوهمية في مستودع خاص بمفتاح يلصقه المستخدم مرة واحدة.
+// المفتاح محصور في ذلك المستودع ومحفوظ في هذا المتصفح فقط، ولا يوضع في الكود أبدًا
+const REPO = 'https://api.github.com/repos/abohasan66/my-paper-trades', KEY = 'paper_desk_sync';
+const KEYPAGE = 'https://github.com/settings/personal-access-tokens/new?name=my-paper-trades&description=Paper+trades+only&expires_in=366&contents=write';
+let link = null, busy = false, retry = 0; try { link = JSON.parse(get(KEY)); } catch (e) { }
+const keep = () => { try { link ? localStorage.setItem(KEY, JSON.stringify(link)) : localStorage.removeItem(KEY); } catch (e) { saved = false; } };
+const api = async (path, key, o = {}) => { const c = new AbortController(), k = setTimeout(() => c.abort(), 15000); try { return await fetch(REPO + path, { ...o, cache: 'no-store', signal: c.signal, headers: { Authorization: 'Bearer ' + key, ...(o.body ? { 'Content-Type': 'application/json' } : {}) } }); } finally { clearTimeout(k); } };
+const b64 = x => { let s = ''; for (const b of new TextEncoder().encode(x)) s += String.fromCharCode(b); return btoa(s); };
+// يتغير عند أمر أو صفقة أو تعديل وقف، لا مع كل حركة سعر
+const mark = () => JSON.stringify(Object.values(book).map(s => [s.start, s.created, Math.round(s.cash), s.ord, s.hist.length, Object.entries(s.pos).map(([c, p]) => [c, p.q, p.avg, p.sl, p.tp, p.hold, p.tr])]));
+async function sync(force) {
+  if (!link || busy || (!force && (link.bad || link.mark === mark() || Date.now() < retry))) return;
+  busy = true; const m = mark(), mine = link; let fail = '';
+  try {
+    const g = await api('/contents/trades.json', mine.key); let sha;
+    if (g.ok) sha = (await g.json()).sha; else if (g.status !== 404) throw g.status;
+    const w = await api('/contents/trades.json', mine.key, { method: 'PUT', body: JSON.stringify({ message: 'صفقات ' + now(), sha, content: b64(JSON.stringify({ v: 1, at: now(), asof: px.asof, book, report: report() }, null, 1)) }) });
+    if (!w.ok) throw w.status;
+    mine.mark = m; mine.at = now(); mine.bad = false; retry = 0;
+  } catch (e) { fail = e; retry = Date.now() + 3e5; if (e === 401 || e === 403 || e === 404) mine.bad = true; }
+  busy = false; if (link === mine) { keep(); linkView(fail); } return !fail;
+}
+function linkView(fail) {
+  $('syncsay').textContent = !link ? 'اربط المنصة مرة واحدة، فتصل صفقاتك الوهمية إلى كلود تلقائيًا كلما فتحتها.' : link.bad ? 'توقف الإرسال: المفتاح انتهى أو أُلغي. افصل ثم اربط بمفتاح جديد.' : fail ? 'لم يصل آخر إرسال. ستحاول المنصة مرة أخرى بعد دقائق.' : 'مربوطة. آخر إرسال ' + (link.at ? short(link.at) : 'لم يتم بعد') + '.';
+  $('link').textContent = link ? 'افصل الإرسال التلقائي' : 'اربط الإرسال التلقائي'; $('link').className = link ? 'b' : 'b main';
+}
+$('link').onclick = () => {
+  const a = el('form');
+  if (link) {
+    a.append(head('افصل الإرسال التلقائي', 'يُحذف المفتاح من هذا الجوال ويتوقف الإرسال. محفظتك لا تتغير.')); const b = el('button', 'b sell', 'افصل'); b.style.width = '100%'; a.append(b);
+    a.onsubmit = e => { e.preventDefault(); link = null; keep(); linkView(); close(); }; return show(a);
+  }
+  a.append(head('اربط الإرسال التلقائي', 'المفتاح يفتح مكان الصفقات الوهمية فقط، ويُحفظ في هذا الجوال.'));
+  const go = el('a', 'b', 'افتح صفحة المفتاح'); go.href = KEYPAGE; go.target = '_blank'; go.rel = 'noopener'; go.style.cssText = 'display:flex;align-items:center;justify-content:center;text-decoration:none;color:inherit;margin-bottom:16px';
+  const l = el('label', '', 'الصق المفتاح هنا'), i = el('input', 'in'), er = el('p', 'err'), b = el('button', 'b main', 'اربط'); l.htmlFor = i.id = 'pat'; i.type = 'password'; i.dir = 'ltr'; i.autocomplete = 'off'; er.setAttribute('role', 'alert'); b.style.width = '100%'; a.append(go, l, i, er, b);
+  a.onsubmit = async e => {
+    e.preventDefault(); const key = i.value.trim(); er.textContent = '';
+    if (!/^github_pat_\w{30,}$/.test(key)) { er.textContent = 'هذا ليس المفتاح المطلوب. يبدأ المفتاح بـ github_pat_'; return; }
+    b.disabled = true; b.textContent = 'جارٍ الربط…';
+    try {
+      const q = await api('', key);
+      if (q.status === 401) er.textContent = 'المفتاح غير صحيح. انسخه كاملًا مرة أخرى.';
+      else if (q.status === 403 || q.status === 404) er.textContent = 'المفتاح لا يفتح مكان الصفقات. اختر my-paper-trades عند إنشائه.';
+      else if (!q.ok) throw 0;
+      else if (!(await q.json()).private) er.textContent = 'توقف الربط لأن مكان الصفقات ليس خاصًا. أخبر كلود.';
+      else { link = { key, mark: '', at: null, bad: false }; if (await sync(true)) { close(); toast('تم الربط ووصلت صفقاتك.'); return; } const bad = link.bad; link = null; keep(); linkView(); er.textContent = bad ? 'المفتاح لا يسمح بالحفظ. اجعل صلاحية Contents على Read and write.' : 'تعذر الاتصال. حاول مرة أخرى.'; }
+    } catch (_) { er.textContent = 'تعذر الاتصال. حاول مرة أخرى.'; }
+    b.disabled = false; b.textContent = 'اربط';
+  }; show(a);
+};
+linkView();
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText('desk1:' + btoa(unescape(encodeURIComponent(JSON.stringify(st))))); toast('نُسخت المحفظة. الصقها في الملاحظات لتستعيدها لاحقًا.'); } catch (e) { toast('المتصفح منع النسخ.'); } };
 $('paste').onclick = () => {
   const a = el('form'); a.append(head('استعد نسخة', 'الصق النص الذي نسخته. يحل محل محفظة قسم «' + SEC[sec].n + '» في هذا الجهاز.')); const i = el('textarea', 'in'); i.rows = 4; i.setAttribute('aria-label', 'نص النسخة'); const er = el('p', 'err'), b = el('button', 'b main', 'استعد'); b.style.width = '100%'; a.append(i, er, b);
@@ -310,5 +361,6 @@ async function renew() {
   } catch (e) { }
 }
 setInterval(() => { if (!document.hidden) { load(); renew(); } }, 60000);
+setInterval(() => { if (!document.hidden && px.asof) sync(); }, 2000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { load(); renew(); } });
 }
