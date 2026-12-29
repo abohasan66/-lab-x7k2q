@@ -206,14 +206,22 @@ function edit(c) {
 }
 
 // ---------- المستشار
+// أسهم نقية مرتفعة 3% أو أكثر الآن. قائمة مراقبة فقط: الشراء منها لم يربح في التجربة (desk/backtest/open_strength.py)
+const strong = () => sec === 'live' && lastDay() && lastDay().day === now().slice(0, 10) ? Object.keys(S).filter(c => S[c].pure && S[c].val >= D.minval && lastDay().s[c] && quote(c).ch >= .03).sort((x, y) => quote(y).ch - quote(x).ch).slice(0, 5) : [];
+function strongView() {
+  const b = $('strong'), k = strong(); b.replaceChildren(); $('strongbox').hidden = sec !== 'live' || !lastDay() || lastDay().day !== now().slice(0, 10);
+  b.hidden = !k.length; $('strongnote').textContent = k.length ? 'راقبها أو جرّبها وهميًا، فهي ليست نصيحة دخول. جرّبنا شراء ما ارتفع 3% في أول 5 دقائق بقاعدتك: ربح 48 من كل 100 (149 تجربة)، والتعادل يحتاج 59.' : 'لا يوجد الآن سهم نقي مرتفع 3% أو أكثر بسيولة كافية.';
+  k.forEach(c => { const q = quote(c), x = el('button', 'r'), i = el('div'), n = el('div', 'end'); x.type = 'button'; i.append(el('b', '', name(c)), el('br'), el('small', '', q.ch >= .09 ? 'قريب من حد الارتفاع اليومي' : 'راقب')); n.append(el('b', 'n', f(q.p)), el('b', 'n ' + cls(q.ch), pc(q.ch))); x.append(i, n); x.onclick = () => detail(c); b.append(x); });
+}
 function adviceView() {
+  strongView();
   const a = $('adv'); a.replaceChildren(); const n = nextAdvice(), l = liveAdvice();
   const call = (title, c, why, m, ps, rg) => { const k = el('div', 'card call'); k.append(el('small', 'muted', title), el('p', 'word', 'ادخل: ' + name(c)), el('p', '', why)); if (rg) { const z = el('p', 'rng'); z.append(el('small', '', 'اشترِ فقط إذا كان السعر بين'), el('b', 'n', f(rg[0]) + ' و ' + f(rg[1])), el('small', '', 'خارج هذا النطاق التوصية ملغاة، سواء ارتفع السهم أو هبط.')); k.append(z); } k.append(el('p', 'muted', 'الطرق: ' + list(m) + '.')); const q = quote(c).p; k.append(el('p', '', 'بع عند ربح 3% (نحو ' + f(q * 1.03) + ') أو خسارة 3% (نحو ' + f(q * .97) + ')، وإلا فعند إغلاق ثاني جلسة بعد الشراء.'), el('p', 'muted', ps)); const b = el('div', 'btns'); b.append(btn('b', 'شاهد السهم', () => detail(c)), btn('b buy', 'اشترِ وهميًا', () => ticket(c, 'buy', 'advice'))); k.append(b); a.append(k); };
   const rate = p => 'هذا الاختيار نجح سابقًا ' + Math.round(p.win / p.n * 100) + ' مرة من كل 100 (' + f(p.n, 0) + ' تجربة).';
   if (l && l.late) { const k = el('div', 'card'); k.append(el('p', '', 'اختار المستشار أثناء جلسة اليوم ' + name(l.c) + ' الساعة ' + iso(l.t) + '، وفات وقت الدخول.')); a.append(k); }
   else if (l) call('أثناء الجلسة، الساعة ' + iso(l.t), l.c, 'اتفقت عليه ' + l.m.length + ' طرق لحظية اليوم.', l.m, rate(D.advice.past.live));
   if (n) call('للجلسة القادمة، عند الافتتاح', n.code, n.methods.length === 1 ? 'أعطت طريقة واحدة إشارة عليه.' : 'أعطت ' + n.methods.length + ' طرق إشارة عليه، وهو الأكثر اتفاقًا في القائمة النقية.', n.methods, rate(D.advice.past.next), range(n.code));
-  if (!n && (!l || l.late)) { const k = el('div', 'card'); k.append(el('p', '', sec === 'live' ? 'لا توجد نصيحة لحظية الآن. تظهر أثناء الجلسة إذا اتفقت ثلاث طرق على سهم واحد.' : 'لا توجد توصية الآن. تصدر توصية الجلسة القادمة نحو الساعة 8:30 مساءً من أيام التداول.')); a.append(k); }
+  if (!n && (!l || l.late)) { const k = el('div', 'card'); k.append(el('p', '', sec === 'live' ? 'لا توجد نصيحة لحظية الآن. تظهر إذا اتفقت ثلاث طرق على سهم واحد، ولا يكتمل ذلك قبل نحو 11:05 بسبب تأخر الأسعار.' : 'لا توجد توصية الآن. تصدر توصية الجلسة القادمة نحو الساعة 8:30 مساءً من أيام التداول.')); a.append(k); }
   const o = $('advopen'); o.replaceChildren(); const r = followed().filter(x => x.kind === SEC[sec].kind && x.status !== 'pending' && x.entry_day).slice(-8).reverse(); $('advh').hidden = !r.length;
   r.forEach(x => { if (x.status === 'skipped') { const c = el('div', 'card'); c.append(el('h3', '', name(x.code)), el('p', 'muted', 'أُلغيت التوصية: افتتح ' + short(x.entry_day) + ' عند ' + f(x.opened) + '، خارج النطاق.')); o.append(c); return; }
     const c = el('div', 'card'), h = el('div', 'hd'), t = el('div'), q = quote(x.code).p, out = x.status === 'closed' || q <= x.stop || q >= x.target, g = x.status === 'closed' ? x.ret : q / x.entry - 1;
