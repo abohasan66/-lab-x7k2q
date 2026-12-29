@@ -5,6 +5,7 @@
 الموقع عام: الصفحة تحمل الأسعار والنصائح فقط، ومحفظة المستخدم وأوامره تبقى في متصفحه.
 أسعار الجلسة تأتي من site/px التي يكتبها live.py.
 """
+import hashlib
 import json
 import os
 import re
@@ -63,6 +64,7 @@ def build():
              "ACASH": f"{advice['cash']:,}", "ASIZE": f"{advice['size']:,}",
              "ENGINE": read_text(os.path.join(WEB, "engine.js")), "APP": read_text(os.path.join(WEB, "trade.js"))}
     page = re.sub(r"\{\{([A-Z]+)\}\}", lambda m: parts[m[1]], read_text(os.path.join(WEB, "trade.html")))
+    page = page.replace("</head>", f'<meta name="ver" content="{hashlib.md5(page.encode()).hexdigest()[:10]}"></head>', 1)
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(page)
     return OUT

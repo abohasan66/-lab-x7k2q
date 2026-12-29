@@ -350,19 +350,20 @@ svg.ch{width:100%;height:auto;display:block;direction:ltr}
 table.res{width:100%;border-collapse:collapse}table.res th,table.res td{padding:10px 4px;text-align:right;border-top:1px solid var(--line);font-size:15.5px}table.res thead th{border:0;color:var(--t2);font-weight:500;font-size:14px}table.res td{font-variant-numeric:tabular-nums}
 #toast{position:fixed;inset:auto 16px calc(92px + env(safe-area-inset-bottom));z-index:20;background:#10243f;color:#fff;border-radius:14px;padding:14px 16px;max-width:520px;margin:auto}#toast[hidden]{display:none}
 @media(min-width:760px){#pos,#ord{display:grid;grid-template-columns:1fr 1fr;gap:10px}}
-</style></head><body><div class="wrap">
+</style><meta name="ver" content="6e6d73d2a9"></head><body><div class="wrap">
 <div class="bar"><h1>التداول الوهمي</h1><a href="index.html" target="_top">المختبر ←</a></div>
 <div class="seg" id="sec" role="group" aria-label="القسم"><button type="button" data-s="close">على الإغلاق</button><button type="button" data-s="live">لحظي</button></div><p class="muted" id="say" style="margin:0 0 12px"></p>
 <div class="acct"><div class="st" id="st" style="color:#b9c8de"><i></i><span id="sttx"></span></div>
 <small style="margin-top:10px">قيمة المحفظة بالريال الوهمي</small><div class="tot" id="tot"></div><b id="all"></b>
 <div class="row"><div><small>النقد المتاح</small><b id="cash"></b></div><div><small>قيمة الأسهم</small><b id="val"></b></div><div><small>ربح آخر جلسة</small><b id="day"></b></div></div></div>
 <p class="card err" id="nosave" hidden>المتصفح يمنع الحفظ، فستضيع محفظتك عند إغلاق الصفحة. افتحها خارج التصفح الخاص.</p>
+<div id="strongbox" style="margin-bottom:24px" hidden><h2 id="strongh"></h2><div class="card list" id="strong"></div><p class="muted" id="strongnote" style="margin:8px 0 0"></p><button class="b" id="strongo" type="button" style="width:100%;margin-top:12px">افتح قسم «لحظي»</button></div>
 <main>
 <div class="view" id="v-port"><h2>أسهمي الوهمية</h2><div id="pos"></div><h2 id="ordh" hidden>أوامر تنتظر التنفيذ</h2><div id="ord"></div><div id="notes"></div></div>
 <div class="view" id="v-market" hidden><h2>السوق</h2><input class="in" id="q" type="search" placeholder="اسم السهم أو رمزه" aria-label="اسم السهم أو رمزه">
 <div class="chips" id="flt"><button type="button" data-k="all" aria-pressed="true">الأكثر سيولة</button><button type="button" data-k="up" aria-pressed="false">الأكثر ارتفاعًا</button><button type="button" data-k="down" aria-pressed="false">الأكثر انخفاضًا</button><button type="button" data-k="sig" aria-pressed="false">عليها إشارة</button><button type="button" data-k="pure" aria-pressed="false">النقية فقط</button></div>
 <div class="card list" id="stocks"></div></div>
-<div class="view" id="v-advice" hidden><h2>ماذا يقول المستشار؟</h2><div id="adv"></div><div id="strongbox" hidden><h2>الأقوى الآن</h2><p class="muted" id="strongnote" style="margin:0 0 8px"></p><div class="card list" id="strong"></div></div><h2 id="advh" hidden>نصائحه السابقة</h2><div id="advopen"></div><h2>كم مرة نجح؟</h2><div class="card"><p>جرّبنا قاعدتك (بيع عند ربح 3% أو خسارة 3%، وصبر يومين) على إشارات الموقع والفريق في 53 اختبارًا على أسعار سابقة. <b>لم تربح أي منها بعد العمولة.</b></p>
+<div class="view" id="v-advice" hidden><h2>ماذا يقول المستشار؟</h2><div id="adv"></div><h2 id="advh" hidden>نصائحه السابقة</h2><div id="advopen"></div><h2>كم مرة نجح؟</h2><div class="card"><p>جرّبنا قاعدتك (بيع عند ربح 3% أو خسارة 3%، وصبر يومين) على إشارات الموقع والفريق في 53 اختبارًا على أسعار سابقة. <b>لم تربح أي منها بعد العمولة.</b></p>
 <p>لتتعادل تحتاج أن تربح 59 صفقة من كل 100. أفضل إشارة ربحت 46. لذلك نجرّب هنا بمال وهمي فقط.</p></div></div>
 <div class="view" id="v-results" hidden><h2>الربح والخسارة</h2><div class="seg" id="span"><button type="button" data-n="7">أسبوع</button><button type="button" data-n="14">أسبوعان</button><button type="button" data-n="30">شهر</button><button type="button" data-n="0">الكل</button></div>
 <div class="card"><table class="res"><thead><tr><th></th><th>بالريال</th><th>النسبة</th></tr></thead><tbody id="rows"></tbody></table><div id="curve"></div></div>
@@ -695,14 +696,14 @@ function edit(c) {
 
 // ---------- المستشار
 // أسهم نقية مرتفعة 3% أو أكثر الآن. قائمة مراقبة فقط: الشراء منها لم يربح في التجربة (desk/backtest/open_strength.py)
-const strong = () => sec === 'live' && lastDay() && lastDay().day === now().slice(0, 10) ? Object.keys(S).filter(c => S[c].pure && S[c].val >= D.minval && lastDay().s[c] && quote(c).ch >= .03).sort((x, y) => quote(y).ch - quote(x).ch).slice(0, 5) : [];
+const strong = () => lastDay() && lastDay().day === now().slice(0, 10) ? Object.keys(S).filter(c => S[c].pure && S[c].val >= D.minval && lastDay().s[c] && quote(c).ch >= .03).sort((x, y) => quote(y).ch - quote(x).ch).slice(0, 5) : [];
 function strongView() {
-  const b = $('strong'), k = strong(); b.replaceChildren(); $('strongbox').hidden = sec !== 'live' || !lastDay() || lastDay().day !== now().slice(0, 10);
-  b.hidden = !k.length; $('strongnote').textContent = k.length ? 'راقبها أو جرّبها وهميًا، فهي ليست نصيحة دخول. جرّبنا شراء ما ارتفع 3% في أول 5 دقائق بقاعدتك: ربح 48 من كل 100 (149 تجربة)، والتعادل يحتاج 59.' : 'لا يوجد الآن سهم نقي مرتفع 3% أو أكثر بسيولة كافية.';
+  const b = $('strong'), k = strong(), live = sec === 'live'; b.replaceChildren(); $('strongbox').hidden = tab !== 'port' || !lastDay() || lastDay().day !== now().slice(0, 10) || (!live && !k.length);
+  $('strongh').textContent = open(now()) ? 'الأقوى الآن' : 'الأقوى اليوم'; $('strongo').hidden = live; b.hidden = !live || !k.length;
+  $('strongnote').textContent = !live ? k.map(c => name(c) + ' ' + pc(quote(c).ch)).join('، ') + '. للمراقبة والتجربة في قسم «لحظي».' : k.length ? 'راقبها أو جرّبها وهميًا، فهي ليست نصيحة دخول. جرّبنا شراء ما ارتفع 3% في أول 5 دقائق بقاعدتك: ربح 48 من كل 100 (149 تجربة)، والتعادل يحتاج 59.' : 'لا يوجد الآن سهم نقي مرتفع 3% أو أكثر بسيولة كافية.';
   k.forEach(c => { const q = quote(c), x = el('button', 'r'), i = el('div'), n = el('div', 'end'); x.type = 'button'; i.append(el('b', '', name(c)), el('br'), el('small', '', q.ch >= .09 ? 'قريب من حد الارتفاع اليومي' : 'راقب')); n.append(el('b', 'n', f(q.p)), el('b', 'n ' + cls(q.ch), pc(q.ch))); x.append(i, n); x.onclick = () => detail(c); b.append(x); });
 }
 function adviceView() {
-  strongView();
   const a = $('adv'); a.replaceChildren(); const n = nextAdvice(), l = liveAdvice();
   const call = (title, c, why, m, ps, rg) => { const k = el('div', 'card call'); k.append(el('small', 'muted', title), el('p', 'word', 'ادخل: ' + name(c)), el('p', '', why)); if (rg) { const z = el('p', 'rng'); z.append(el('small', '', 'اشترِ فقط إذا كان السعر بين'), el('b', 'n', f(rg[0]) + ' و ' + f(rg[1])), el('small', '', 'خارج هذا النطاق التوصية ملغاة، سواء ارتفع السهم أو هبط.')); k.append(z); } k.append(el('p', 'muted', 'الطرق: ' + list(m) + '.')); const q = quote(c).p; k.append(el('p', '', 'بع عند ربح 3% (نحو ' + f(q * 1.03) + ') أو خسارة 3% (نحو ' + f(q * .97) + ')، وإلا فعند إغلاق ثاني جلسة بعد الشراء.'), el('p', 'muted', ps)); const b = el('div', 'btns'); b.append(btn('b', 'شاهد السهم', () => detail(c)), btn('b buy', 'اشترِ وهميًا', () => ticket(c, 'buy', 'advice'))); k.append(b); a.append(k); };
   const rate = p => 'هذا الاختيار نجح سابقًا ' + Math.round(p.win / p.n * 100) + ' مرة من كل 100 (' + f(p.n, 0) + ' تجربة).';
@@ -733,6 +734,7 @@ function results() {
 }
 
 function draw() {
+  strongView();
   const q = equity(), all = q - st.start, prev = [...st.eq].filter(x => x[0] < (lastDay() ? lastDay().day : '9')).pop(), t = now(), day = lastDay() && lastDay().day >= st.created.slice(0, 10) ? q - (prev ? prev[1] : st.start) : 0;
   $('tot').textContent = f(q); $('all').textContent = sg(all) + ' ريال (' + pc(all / st.start) + ')'; $('all').className = 'n ' + (all > .005 ? 'g' : all < -.005 ? 'l' : '');
   $('cash').textContent = f(Desk.free(st), 0); $('val').textContent = f(q - st.cash, 0); $('day').textContent = sg(day); $('day').className = 'n ' + (day > .005 ? 'g' : day < -.005 ? 'l' : '');
@@ -759,7 +761,17 @@ $('paste').onclick = () => {
   a.onsubmit = e => { e.preventDefault(); try { const x = JSON.parse(decodeURIComponent(escape(atob(i.value.trim().replace(/^desk1:/, ''))))); if (x.v !== 1 || !(x.cash >= 0) || !x.pos || !Array.isArray(x.ord) || !Array.isArray(x.hist) || !Array.isArray(x.eq)) throw 0; st = x; save(); close(); go('port'); load(); } catch (_) { er.textContent = 'النص غير صالح.'; } }; show(a);
 };
 save(); draw(); load();
-setInterval(() => { if (!document.hidden) load(); }, 60000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+$('strongo').onclick = () => { sec = 'live'; st = book[sec]; save(); go('port'); };
+// اختصار الشاشة الرئيسية قد يُبقي صفحة قديمة مفتوحة، فنبدلها إذا نُشرت نسخة أحدث. المحفظة محفوظة ولا تتأثر
+const ver = document.querySelector('meta[name=ver]').content; let seen = Date.now();
+async function renew() {
+  if (Date.now() - seen < 3e5 || $('dlg').open) return; seen = Date.now();
+  try {
+    const v = ((await (await fetch('trade.html', { cache: 'no-store' })).text()).match(/<meta name="ver" content="(\w+)"/) || [])[1];
+    if (v && v !== ver && !$('dlg').open && +(sessionStorage.getItem('paper_desk_renew') || 0) < Date.now() - 6e5) { sessionStorage.setItem('paper_desk_renew', Date.now()); location.replace('trade.html?v=' + v); }
+  } catch (e) { }
+}
+setInterval(() => { if (!document.hidden) { load(); renew(); } }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { load(); renew(); } });
 }
 </script></body></html>

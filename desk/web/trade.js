@@ -207,14 +207,14 @@ function edit(c) {
 
 // ---------- المستشار
 // أسهم نقية مرتفعة 3% أو أكثر الآن. قائمة مراقبة فقط: الشراء منها لم يربح في التجربة (desk/backtest/open_strength.py)
-const strong = () => sec === 'live' && lastDay() && lastDay().day === now().slice(0, 10) ? Object.keys(S).filter(c => S[c].pure && S[c].val >= D.minval && lastDay().s[c] && quote(c).ch >= .03).sort((x, y) => quote(y).ch - quote(x).ch).slice(0, 5) : [];
+const strong = () => lastDay() && lastDay().day === now().slice(0, 10) ? Object.keys(S).filter(c => S[c].pure && S[c].val >= D.minval && lastDay().s[c] && quote(c).ch >= .03).sort((x, y) => quote(y).ch - quote(x).ch).slice(0, 5) : [];
 function strongView() {
-  const b = $('strong'), k = strong(); b.replaceChildren(); $('strongbox').hidden = sec !== 'live' || !lastDay() || lastDay().day !== now().slice(0, 10);
-  b.hidden = !k.length; $('strongnote').textContent = k.length ? 'راقبها أو جرّبها وهميًا، فهي ليست نصيحة دخول. جرّبنا شراء ما ارتفع 3% في أول 5 دقائق بقاعدتك: ربح 48 من كل 100 (149 تجربة)، والتعادل يحتاج 59.' : 'لا يوجد الآن سهم نقي مرتفع 3% أو أكثر بسيولة كافية.';
+  const b = $('strong'), k = strong(), live = sec === 'live'; b.replaceChildren(); $('strongbox').hidden = tab !== 'port' || !lastDay() || lastDay().day !== now().slice(0, 10) || (!live && !k.length);
+  $('strongh').textContent = open(now()) ? 'الأقوى الآن' : 'الأقوى اليوم'; $('strongo').hidden = live; b.hidden = !live || !k.length;
+  $('strongnote').textContent = !live ? k.map(c => name(c) + ' ' + pc(quote(c).ch)).join('، ') + '. للمراقبة والتجربة في قسم «لحظي».' : k.length ? 'راقبها أو جرّبها وهميًا، فهي ليست نصيحة دخول. جرّبنا شراء ما ارتفع 3% في أول 5 دقائق بقاعدتك: ربح 48 من كل 100 (149 تجربة)، والتعادل يحتاج 59.' : 'لا يوجد الآن سهم نقي مرتفع 3% أو أكثر بسيولة كافية.';
   k.forEach(c => { const q = quote(c), x = el('button', 'r'), i = el('div'), n = el('div', 'end'); x.type = 'button'; i.append(el('b', '', name(c)), el('br'), el('small', '', q.ch >= .09 ? 'قريب من حد الارتفاع اليومي' : 'راقب')); n.append(el('b', 'n', f(q.p)), el('b', 'n ' + cls(q.ch), pc(q.ch))); x.append(i, n); x.onclick = () => detail(c); b.append(x); });
 }
 function adviceView() {
-  strongView();
   const a = $('adv'); a.replaceChildren(); const n = nextAdvice(), l = liveAdvice();
   const call = (title, c, why, m, ps, rg) => { const k = el('div', 'card call'); k.append(el('small', 'muted', title), el('p', 'word', 'ادخل: ' + name(c)), el('p', '', why)); if (rg) { const z = el('p', 'rng'); z.append(el('small', '', 'اشترِ فقط إذا كان السعر بين'), el('b', 'n', f(rg[0]) + ' و ' + f(rg[1])), el('small', '', 'خارج هذا النطاق التوصية ملغاة، سواء ارتفع السهم أو هبط.')); k.append(z); } k.append(el('p', 'muted', 'الطرق: ' + list(m) + '.')); const q = quote(c).p; k.append(el('p', '', 'بع عند ربح 3% (نحو ' + f(q * 1.03) + ') أو خسارة 3% (نحو ' + f(q * .97) + ')، وإلا فعند إغلاق ثاني جلسة بعد الشراء.'), el('p', 'muted', ps)); const b = el('div', 'btns'); b.append(btn('b', 'شاهد السهم', () => detail(c)), btn('b buy', 'اشترِ وهميًا', () => ticket(c, 'buy', 'advice'))); k.append(b); a.append(k); };
   const rate = p => 'هذا الاختيار نجح سابقًا ' + Math.round(p.win / p.n * 100) + ' مرة من كل 100 (' + f(p.n, 0) + ' تجربة).';
@@ -245,6 +245,7 @@ function results() {
 }
 
 function draw() {
+  strongView();
   const q = equity(), all = q - st.start, prev = [...st.eq].filter(x => x[0] < (lastDay() ? lastDay().day : '9')).pop(), t = now(), day = lastDay() && lastDay().day >= st.created.slice(0, 10) ? q - (prev ? prev[1] : st.start) : 0;
   $('tot').textContent = f(q); $('all').textContent = sg(all) + ' ريال (' + pc(all / st.start) + ')'; $('all').className = 'n ' + (all > .005 ? 'g' : all < -.005 ? 'l' : '');
   $('cash').textContent = f(Desk.free(st), 0); $('val').textContent = f(q - st.cash, 0); $('day').textContent = sg(day); $('day').className = 'n ' + (day > .005 ? 'g' : day < -.005 ? 'l' : '');
@@ -271,6 +272,16 @@ $('paste').onclick = () => {
   a.onsubmit = e => { e.preventDefault(); try { const x = JSON.parse(decodeURIComponent(escape(atob(i.value.trim().replace(/^desk1:/, ''))))); if (x.v !== 1 || !(x.cash >= 0) || !x.pos || !Array.isArray(x.ord) || !Array.isArray(x.hist) || !Array.isArray(x.eq)) throw 0; st = x; save(); close(); go('port'); load(); } catch (_) { er.textContent = 'النص غير صالح.'; } }; show(a);
 };
 save(); draw(); load();
-setInterval(() => { if (!document.hidden) load(); }, 60000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+$('strongo').onclick = () => { sec = 'live'; st = book[sec]; save(); go('port'); };
+// اختصار الشاشة الرئيسية قد يُبقي صفحة قديمة مفتوحة، فنبدلها إذا نُشرت نسخة أحدث. المحفظة محفوظة ولا تتأثر
+const ver = document.querySelector('meta[name=ver]').content; let seen = Date.now();
+async function renew() {
+  if (Date.now() - seen < 3e5 || $('dlg').open) return; seen = Date.now();
+  try {
+    const v = ((await (await fetch('trade.html', { cache: 'no-store' })).text()).match(/<meta name="ver" content="(\w+)"/) || [])[1];
+    if (v && v !== ver && !$('dlg').open && +(sessionStorage.getItem('paper_desk_renew') || 0) < Date.now() - 6e5) { sessionStorage.setItem('paper_desk_renew', Date.now()); location.replace('trade.html?v=' + v); }
+  } catch (e) { }
+}
+setInterval(() => { if (!document.hidden) { load(); renew(); } }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { load(); renew(); } });
 }
