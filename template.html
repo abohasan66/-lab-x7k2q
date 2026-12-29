@@ -316,7 +316,7 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 <div class="top"><div class="wrap">
   <div class="brand">
     <div><h1>{{LAB}} <span>◆</span></h1><div class="owner">{{OWNER}}</div></div>
-    <div class="asof">آخر جلسة<b>{{ASOF}}</b>حُدِّث {{GEN}}</div>
+    <div class="asof">آخر جلسة<b>{{ASOF}}</b>حُدِّث {{GEN}}<div id="old" style="display:none"></div></div>
   </div>
   {{DEMO}}
   <div class="kpis">
@@ -711,6 +711,10 @@ function refresh(){fetch('market_frag.html?'+Date.now(),{cache:'no-store'}).then
 if(!t||t.length<50)return;var cur=box.querySelector('.mvb .chips button.on'),k=cur?cur.dataset.m:null;box.innerHTML=t;
 if(k){var b=box.querySelector('.mvb .chips button[data-m="'+k+'"]');if(b)b.click();}}).catch(function(){});}
 refresh();setInterval(function(){if(!document.hidden)refresh()},60000);
+/* بعد إغلاق السوق وقبل وصول السعر النهائي: نقول بوضوح إن المعروض إغلاق سابق */
+function old(){var n=new Date(Date.now()+108e5),d=n.toISOString().slice(0,10),m=n.getUTCHours()*60+n.getUTCMinutes(),a=(document.querySelector('.asof b')||{}).textContent||'',x=document.getElementById('old');
+if(!x)return;var on=n.getUTCDay()<5&&m>=900&&(a.match(/\d{4}-\d\d-\d\d/)||[d])[0]<d;x.style.display=on?'':'none';x.textContent=on?'لم يصلنا إغلاق أحدث':'';}
+old();setInterval(old,60000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)refresh()});
 })();</script>
 <script>document.querySelectorAll('.chips.lf').forEach(g=>{const sec=g.closest('section');const ap=f=>{let n=0;sec.querySelectorAll('.fc').forEach(c=>{const v=c.dataset.v,s=c.dataset.s;const on=f==='all'||(f==='sig'&&s==='1')||(f==='best'&&(v==='ok'||v==='watch'));c.style.display=on?'':'none';if(on)n++;});sec.querySelector('.lfe').style.display=n?'none':'';};g.querySelectorAll('button').forEach(b=>b.onclick=()=>{g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));ap(b.dataset.f);});ap('best');});</script>
