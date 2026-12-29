@@ -41,9 +41,23 @@ async function load() {
       const q = await fetch('px/' + d + '.json?' + encodeURIComponent(px.asof)); if (!q.ok) throw 0;
       cache[d] = { ...await q.json(), tag: px.asof };
     }));
-    for (const s of Object.values(book)) Desk.run(s, need.filter(d => d >= s.created.slice(0, 10)).map(d => cache[d])); save();
+    // أوامر المحادثة تُقرأ قبل حساب الشموع الجديدة، حتى تُنفذ بسعر وقتها. إن تعذرت قراءتها ننتظر دقيقتين ثم نكمل
+    if (!await fetchBox() && ++boxFail < 3) { draw(); return; } boxFail = 0;
+    for (const s of Object.values(book)) Desk.run(s, need.filter(d => d >= s.created.slice(0, 10)).map(d => cache[d])), Desk.tidy(s); save();
   } catch (e) { failed = true; }
   draw();
+}
+let boxFail = 0;
+async function fetchBox() {
+  if (!link || link.bad) return true;
+  try {
+    const g = await api('/contents/orders.json', link.key); if (g.status === 404) return true;
+    if (g.status === 401 || g.status === 403) { link.bad = true; keep(); linkView(); return true; } if (!g.ok) return false;
+    const j = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob((await g.json()).content.replace(/\s/g, '')), c => c.charCodeAt(0)))); let n = 0;
+    for (const k in book) n += Desk.inbox(book[k], k, j.orders || [], way, c => !!S[c]);
+    if (n) { save(); toast(n === 1 ? 'وصل أمر وهمي من محادثتك مع كلود.' : 'وصلت ' + n + ' أوامر وهمية من محادثتك مع كلود.'); }
+    return true;
+  } catch (e) { return false; }
 }
 const lastDay = () => cache[px.days[px.days.length - 1]];
 function quote(c) {
@@ -301,7 +315,7 @@ $('reset').onclick = () => {
 // كشف نصي مقروء لصفقات القسمين الوهمية فقط. لا يُرسل شيء من الصفحة: المستخدم ينسخه ويلصقه بنفسه
 function report() {
   const n = (x, d = 2) => x == null ? '-' : x.toFixed(d), p = x => x == null ? '-' : (x * 100).toFixed(2) + '%', at = t => t.slice(0, 16).replace('T', ' ');
-  const who = x => x.src && x.src !== 'me' ? 'نصيحة المستشار' : 'اختياري', L = ['صفقاتي الوهمية · أسعار ' + (px.asof || '-')];
+  const who = x => x.src === 'chat' ? 'من المحادثة' : x.src && x.src !== 'me' ? 'نصيحة المستشار' : 'اختياري', L = ['صفقاتي الوهمية · أسعار ' + (px.asof || '-')];
   for (const k in SEC) {
     const s = book[k], eq = equity(s);
     L.push('', '== ' + SEC[k].n + ' ==', 'القيمة ' + n(eq) + ' من ' + n(s.start, 0) + ' (' + p(eq / s.start - 1) + ')، النقد ' + n(s.cash));

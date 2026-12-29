@@ -81,3 +81,21 @@ t('فحص السعر: أسيج 29 ديسمبر، والقمة قبل الإشا�
   a.equal(ok({ ...g, low: 6.27 }, 6.47, 6.61), false);  // لمس حد الخسارة ثم عاد
   for (const x of [[6.5, 6.4], [6.47, 6.5], [64.7, 65], [NaN, 6.6], [6.4, 0]]) a.equal(ok(g, ...x), null);
 });
+
+t('أوامر المحادثة: مرة واحدة، وبعد وقتها، ولا تمس الصفقات الأخرى', () => {
+  const s = D.fresh(100000, '2026-12-27T08:00:00'), X = () => true, o = { id: 'a1', sec: 'live', side: 'buy', code: 'X', pct: .1, ref: 10, at: '2026-12-27T10:12:00' };
+  s.pos.Y = { q: 5, avg: 20, sl: .03, tp: .03, hold: 2, held: 0, day: '2026-12-27', last: 20 }; const y = JSON.stringify(s.pos.Y);
+  a.equal(D.inbox(s, 'close', [o], 'fixed', X), 0);
+  a.equal(D.inbox(s, 'live', [o], 'trail', X), 1); a.equal(D.inbox(s, 'live', [o], 'trail', X), 0);
+  a.equal(s.ord.length, 1); a.equal(s.ord[0].tr, true); a.equal(s.ord[0].q, Math.floor(10010 / (10 * (1 + D.FEE))));
+  D.run(s, [day('2026-12-27', [[2, 9, 9, 9, 9], [3, 10.1, 10.1, 10.1, 10.1], [4, 10.1, 10.1, 10.1, 10.1]], false)]);
+  near(s.pos.X.avg, 10.1); a.equal(s.pos.X.src, 'chat'); a.equal(JSON.stringify(s.pos.Y), y);
+  const z = D.fresh(100000, '2026-12-28T08:00:00'); a.equal(D.inbox(z, 'live', [o], 'fixed', X), 0);   // محفظة بدأت من جديد
+});
+t('أوامر المحادثة: شراء ثم بيع والمنصة مغلقة', () => {
+  const s = D.fresh(100000, '2026-12-27T08:00:00'), b = { sec: 'live', code: 'X', ref: 10 };
+  D.inbox(s, 'live', [{ ...b, id: '2', side: 'sell', at: '2026-12-27T10:21:00' }, { ...b, id: '1', side: 'buy', pct: .1, at: '2026-12-27T10:01:00' }], 'fixed', () => true);
+  D.run(s, [day('2026-12-27', [[0, 10, 10, 10, 10], [1, 10, 10, 10, 10], [4, 10, 10, 10, 10], [5, 10.2, 10.2, 10.2, 10.2], [6, 10, 10, 10, 10]])]);
+  a.equal(s.hist.length, 1); near(s.hist[0].sell, 10.2); a.equal(s.ord.length, 0);
+  D.inbox(s, 'live', [{ ...b, id: '3', side: 'sell', at: '2026-12-27T14:00:00' }, { ...b, id: '4', code: 'Q', side: 'buy', at: '2026-12-27T14:00:00' }], 'fixed', c => c === 'X'); a.equal(s.ord.length, 0); a.equal(s.note.length, 2);
+});

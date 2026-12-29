@@ -133,8 +133,35 @@
     return s;
   }
 
+  // أوامر وصلت من المحادثة. كل أمر يُنفذ مرة واحدة (s.box)، وبعد وقت كتابته، ولا يغيّر أي صفقة أخرى.
+  // way: طريقة البيع المختارة في المنصة. known: هل السهم موجود في المنصة
+  function inbox(s, sec, list, way, known) {
+    s.box = s.box || []; let n = 0;
+    for (const x of [...list].sort((a, b) => a.at < b.at ? -1 : 1)) {
+      if (x.sec !== sec || s.box.includes(x.id) || !(x.at >= s.created)) continue;
+      s.box.push(x.id); n++;
+      const say = m => s.note.push({ t: x.at, code: x.code, m });
+      if (!known(x.code)) { say('لم يُسجل أمر المحادثة: السهم غير موجود في المنصة.'); continue; }
+      const base = { code: x.code, side: x.side, ref: x.ref, limit: null, src: 'chat', sent: x.at };
+      if (x.side === 'sell') {
+        const wait = s.ord.some(o => o.side === 'buy' && o.code === x.code), p = s.pos[x.code];
+        if (!p && !wait) { say('لم يُسجل أمر البيع من المحادثة: لا تملك السهم.'); continue; }
+        // قد يصل الشراء والبيع معًا إذا بقيت المنصة مغلقة، فيُباع ما اشتراه الأمر السابق
+        s.ord.push({ ...base, q: x.q || (wait ? 1e9 : Math.max(1, p.q - selling(s, x.code))), id: s.seq++, at: x.at }); continue;
+      }
+      if (s.pos[x.code] || s.ord.some(y => y.code === x.code)) { say('لم يُسجل شراء المحادثة: لديك هذا السهم أو أمر عليه.'); continue; }   // لا نغيّر وقف صفقة قائمة
+      const q = x.q || Math.floor(Math.min(free(s), (s.cash + Object.values(s.pos).reduce((a, p) => a + p.q * p.last, 0)) * (x.pct || .1)) / (x.ref * (1 + FEE)));
+      const e = place(s, { ...base, q, sl: .03, tp: way === 'trail' ? null : .03, hold: 2, ...(way === 'trail' ? { tr: true } : {}), ...(x.min ? { min: x.min, max: x.max } : {}) }, x.at);
+      if (e) say('لم يُسجل أمر المحادثة: ' + e);
+    }
+    s.box = s.box.slice(-200);
+    return n;
+  }
+  // أمر بيع لم يعد له سهم ولا شراء منتظر
+  const tidy = s => { s.ord = s.ord.filter(o => o.side !== 'sell' || s.pos[o.code] || s.ord.some(b => b.side === 'buy' && b.code === o.code)); };
+
   const score = h => ({ n: h.length, win: h.filter(x => x.pnl > 0).length, pnl: h.reduce((a, x) => a + x.pnl, 0), mean: h.length ? h.reduce((a, x) => a + x.ret, 0) / h.length : null });
 
-  const api = { FEE, fresh, place, cancel, run, equity, levels, locked, free, selling, score, stamp, check };
+  const api = { FEE, fresh, place, cancel, run, equity, levels, locked, free, selling, score, stamp, check, inbox, tidy };
   if (typeof module !== 'undefined') module.exports = api; else root.Desk = api;
 })(this);

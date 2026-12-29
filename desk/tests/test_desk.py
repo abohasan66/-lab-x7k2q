@@ -255,3 +255,16 @@ def test_trailing_stop():
     assert trail.walk(10, [10], [10.1], [9.6], [9.65])[:2] == (pytest.approx(9.7), "stop")
     assert trail.walk(10, [10, 10.1], [10.35, 10.1], [10, 10], [10.33, 10])[0] == 10.1      # فجوة تحت الوقف
     assert trail.level(10, 10.29) == pytest.approx(9.7) and trail.level(10, 10.3) == pytest.approx(10.2)
+
+
+def test_chat_order():
+    from desk.engine import chat_order as co
+    o = co.make("buy", "2222", 26.1, pct=10)
+    assert (o["sec"], o["pct"], o["side"]) == ("live", 0.1, "buy") and "min" not in o
+    assert "pct" not in co.make("sell", "2222", 26.1)
+    with pytest.raises(SystemExit):
+        co.make("buy", "2222", 26.1, pct=0)
+    index = {"live": {"sig": {"1": {"orb": "10:15", "lwvb": "10:15", "volbreak": "10:30", "ihm": "10:00"}}}}
+    day = {"s": {"1": [[8, 6.4, 6.5, 6.4, 6.47], [9, 6.47, 6.6, 6.4, 6.5]]}}
+    g = co.signal("1", index, day)
+    assert (g["at"], g["ref"], g["before"], g["after"], g["low"]) == ("10:45", 6.47, 6.5, 6.6, 6.4)
