@@ -87,6 +87,22 @@
     if (s.pos[code]) s.pos[code].last = c;
   }
 
+  // فحص السعر المباشر قبل دخول إشارة لحظية (اختباره في desk/backtest/price_check.py).
+  // g: ref سعر الإشارة، before أعلى سعر قبلها، after وlow أعلى وأدنى سعر بعدها في أسعارنا المتأخرة
+  function check(g, now, high) {
+    const p = x => x.toFixed(2), known = Math.max(g.before, g.after), bad = m => ({ ok: null, m }), no = m => ({ ok: false, m });
+    if (!(now > 0 && high > 0)) return bad('اكتب السعر الآن وأعلى سعر اليوم.');
+    if (Math.abs(now / g.ref - 1) > .1) return bad('السعر بعيد جدًا عن سعر الإشارة ' + p(g.ref) + '. تأكد من الرقم ومن اسم السهم.');
+    if (high < now) return bad('أعلى سعر اليوم لا يكون أقل من السعر الآن.');
+    if (high < known * .999) return bad('أعلى سعر وصلنا اليوم هو ' + p(known) + '، فراجع رقم أعلى سعر.');
+    const peak = Math.max(g.after, high > g.before * 1.0005 ? high : 0);     // القمة التي سبقت الإشارة لا تُحسب
+    if (peak >= g.ref * 1.02) return no('وصل السهم إلى ' + p(peak) + ' بعد الإشارة، فأخذ أغلب حركته قبلك.');
+    if (now <= g.ref * .97 || g.low <= g.ref * .97) return no('نزل السهم 3% عن سعر الإشارة، أي وصل حد الخسارة.');
+    if (now > g.ref * 1.01 + 1e-9) return no('ارتفع السعر أكثر من 1% فوق سعر الإشارة ' + p(g.ref) + '.');
+    if (now < g.ref * .99 - 1e-9) return no('نزل السعر أكثر من 1% تحت سعر الإشارة ' + p(g.ref) + '، فضعفت الإشارة.');
+    return { ok: true, m: 'السعر قريب من سعر الإشارة ' + p(g.ref) + '، ولم يأخذ السهم حركته بعد.' };
+  }
+
   const equity = s => s.cash + Object.values(s.pos).reduce((a, p) => a + p.q * p.last, 0);
 
   // days: [{day, final, s:{code:[[idx,o,h,l,c,v],...]}}] من الأقدم إلى الأحدث
@@ -119,6 +135,6 @@
 
   const score = h => ({ n: h.length, win: h.filter(x => x.pnl > 0).length, pnl: h.reduce((a, x) => a + x.pnl, 0), mean: h.length ? h.reduce((a, x) => a + x.ret, 0) / h.length : null });
 
-  const api = { FEE, fresh, place, cancel, run, equity, levels, locked, free, selling, score, stamp };
+  const api = { FEE, fresh, place, cancel, run, equity, levels, locked, free, selling, score, stamp, check };
   if (typeof module !== 'undefined') module.exports = api; else root.Desk = api;
 })(this);
