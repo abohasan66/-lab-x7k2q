@@ -48,6 +48,17 @@ t('توصية الإغلاق تُلغى خارج نطاق السعر وتنفذ 
     a.equal(s.hist.length, n); a.equal(s.ord.length, 0); if (n) a.equal(s.hist[0].why, 'انتهت المدة'); else { a.equal(s.cash, 5000); a.equal(s.note.length, 1); }
   }
 });
+t('الوقف المتحرك: يبدأ -3%، ثم يرتفع 1% مع كل 1% بعد ربح 3%، ولا ينزل', () => {
+  const run = bars => { const s = D.fresh(5000, ''); at(s, buy({ tp: null, tr: true }), '2026-12-27T09:00:00'); D.run(s, [day('2026-12-27', bars)]); return s; };
+  // وصل 5% ثم رجع إلى 4%
+  let s = run([[0, 10, 10.1, 10, 10.1], [1, 10.1, 10.3, 10.1, 10.3], [2, 10.3, 10.5, 10.3, 10.45], [3, 10.45, 10.46, 10.35, 10.36]]);
+  a.equal(s.hist[0].sell, 10.4); a.equal(s.hist[0].why, 'الوقف المتحرك'); a.equal(s.hist[0].tr, true);
+  // لا يبيع عند 3% ولا ينزل الوقف
+  s = run([[0, 10, 10.32, 10, 10.3], [1, 10.3, 10.31, 10.25, 10.26]]); a.equal(s.hist.length, 0); a.equal(D.levels(s.pos['X']).stop, 10.2); a.equal(D.locked(s.pos['X']), 2); a.equal(D.levels(s.pos['X']).target, null);
+  s = run([[0, 10, 10.1, 9.6, 9.65]]); a.equal(s.hist[0].sell, 9.7); a.equal(s.hist[0].why, 'وقف الخسارة');
+  s = run([[0, 10, 10.35, 10, 10.33], [1, 10.1, 10.1, 10, 10]]); a.equal(s.hist[0].sell, 10.1);      // فجوة تحت الوقف: سعر الافتتاح
+  s = run([[0, 10, 10.6, 10, 10.1]]); a.equal(s.hist[0].sell, 10.5);                                  // أغلقت الشمعة تحت الوقف الجديد
+});
 t('بيع يدوي جزئي ثم كامل', () => {
   const s = D.fresh(5000, ''); at(s, buy({ hold: null }), '2026-12-27T09:00:00');
   D.run(s, [day('2026-12-27', [[0, 10, 10, 10, 10]])]);

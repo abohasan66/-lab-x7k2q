@@ -5,6 +5,7 @@
 <small style="margin-top:10px">قيمة المحفظة بالريال الوهمي</small><div class="tot" id="tot"></div><b id="all"></b>
 <div class="row"><div><small>النقد المتاح</small><b id="cash"></b></div><div><small>قيمة الأسهم</small><b id="val"></b></div><div><small>ربح آخر جلسة</small><b id="day"></b></div></div></div>
 <p class="card err" id="nosave" hidden>المتصفح يمنع الحفظ، فستضيع محفظتك عند إغلاق الصفحة. افتحها خارج التصفح الخاص.</p>
+<div id="exitbox" style="margin-top:24px"><h2 style="margin-top:0">طريقة البيع</h2><div class="seg" id="exit" role="group" aria-label="طريقة البيع"><button type="button" data-x="fixed">3% ثابتة</button><button type="button" data-x="trail">وقف متحرك</button></div><p class="muted" id="exitsay" style="margin:8px 0 24px"></p></div>
 <div id="strongbox" style="margin-bottom:24px" hidden><h2 id="strongh"></h2><div class="card list" id="strong"></div><p class="muted" id="strongnote" style="margin:8px 0 0"></p><button class="b" id="strongo" type="button" style="width:100%;margin-top:12px">افتح قسم «لحظي»</button></div>
 <main>
 <div class="view" id="v-port"><h2>أسهمي الوهمية</h2><div id="pos"></div><h2 id="ordh" hidden>أوامر تنتظر التنفيذ</h2><div id="ord"></div><div id="notes"></div></div>
@@ -15,6 +16,7 @@
 <div class="view" id="v-results" hidden><h2>الربح والخسارة</h2><div class="seg" id="span"><button type="button" data-n="7">أسبوع</button><button type="button" data-n="14">أسبوعان</button><button type="button" data-n="30">شهر</button><button type="button" data-n="0">الكل</button></div>
 <div class="card"><table class="res"><thead><tr><th></th><th>بالريال</th><th>النسبة</th></tr></thead><tbody id="rows"></tbody></table><div id="curve"></div></div>
 <div class="card sum" id="stats"></div><p class="muted">ربحك يشمل الأسهم التي لم تبعها بعد. يبدأ المستشار بـ {{ACASH}} ريال وهمي ويشتري بـ {{ASIZE}} في كل نصيحة، ولكل قسم محفظة مستقلة. أرقام المستشار وتاسي تتحدث بعد الإغلاق.</p>
+<h2>أي طريقة بيع أفضل؟</h2><div class="card"><table class="res"><thead><tr><th></th><th>أنا</th><th>المستشار</th></tr></thead><tbody id="ways"></tbody></table><p class="muted" style="margin:12px 0 0">متوسط الصفقة المنتهية بعد التكاليف، من القسمين ومنذ البداية. تُحسب نصائح المستشار نفسها بالطريقتين، فالمقارنة عادلة. انتظر 30 صفقة على الأقل قبل الحكم.</p></div>
 <h2>كشف الصفقات</h2><div class="card list" id="hist"></div>
 <h2>إدارة المحفظة</h2><div class="card"><p class="muted">لكل قسم محفظته. محفظتك محفوظة في هذا المتصفح فقط ولا يراها أحد. إذا مسحت بيانات المتصفح أو غيّرت الجوال فانسخها أولًا.</p><div class="btns"><button class="b" id="copy" type="button">انسخ المحفظة</button><button class="b" id="paste" type="button">استعد نسخة</button></div><div class="btns"><button class="b" id="reset" type="button">ابدأ من جديد أو غيّر الرصيد</button></div></div></div>
 </main><p class="muted" style="margin-top:18px">كل الأموال هنا وهمية، والنصائح تجربة وليست توصية. أسعار Yahoo متأخرة نحو 15 دقيقة. العمولة المحسوبة {{FEE}} لكل عملية مع الضريبة.</p></div>

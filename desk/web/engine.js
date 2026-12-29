@@ -5,10 +5,13 @@
 
   const fresh = (cash, now) => ({ v: 1, start: cash, cash, created: now, cursor: null, seq: 1, pos: {}, ord: [], hist: [], eq: [], note: [] });
 
-  const levels = p => ({
-    stop: p.sl == null ? null : r2(p.avg * (1 - p.sl)),
-    target: p.tp == null ? null : r2(p.avg * (1 + p.tp))
-  });
+  // الوقف المتحرك (p.tr): عند ربح 3% يصير البيع عند ربح 2%، وعند 4% يصير 3%، وهكذا. لا ينزل أبدًا ولا هدف ثابت معه
+  const TRAIL_FROM = 3, TRAIL_GAP = 1;
+  const locked = p => { const g = p.tr ? Math.floor(((p.hi || p.avg) / p.avg - 1) * 100 + 1e-6) : 0; return g >= TRAIL_FROM ? g - TRAIL_GAP : null; };
+  const levels = p => {
+    const k = locked(p);
+    return { stop: k != null ? r2(p.avg * (1 + k / 100)) : p.sl == null ? null : r2(p.avg * (1 - p.sl)), target: p.tr || p.tp == null ? null : r2(p.avg * (1 + p.tp)) };
+  };
 
   // now: "2026-12-27T10:32:05" بتوقيت الرياض
   const stamp = (day, idx) => { const m = OPEN + idx * 5; return day + 'T' + String(m / 60 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') + ':00'; };
@@ -41,37 +44,44 @@
     if (q < o.q) s.note.push({ t: stamp(day, idx), code: o.code, m: 'نُفذ ' + q + ' من ' + o.q + ' سهم لأن السعر ارتفع عن رصيدك.' });
     s.cash -= q * px * (1 + FEE);
     const p = s.pos[o.code];
-    if (p) { p.avg = (p.avg * p.q + px * q) / (p.q + q); p.q += q; p.sl = o.sl; p.tp = o.tp; p.hold = o.hold; p.src = p.src || o.src; }
-    else s.pos[o.code] = { q, avg: px, sl: o.sl, tp: o.tp, hold: o.hold, held: 0, day, t: stamp(day, idx), last: px, src: o.src };
+    if (p) { p.avg = (p.avg * p.q + px * q) / (p.q + q); p.q += q; p.sl = o.sl; p.tp = o.tp; p.hold = o.hold; p.tr = o.tr; p.hi = px; p.src = p.src || o.src; }
+    else s.pos[o.code] = { q, avg: px, sl: o.sl, tp: o.tp, hold: o.hold, held: 0, day, t: stamp(day, idx), last: px, src: o.src, tr: o.tr, hi: px };
   }
 
   function sell(s, code, q, px, why, day, idx) {
     const p = s.pos[code]; q = Math.min(q, p.q);
     s.cash += q * px * (1 - FEE);
     const cost = q * p.avg * (1 + FEE), pnl = q * px * (1 - FEE) - cost;
-    s.hist.push({ code, q, buy: p.avg, sell: px, from: p.t, to: stamp(day, idx), held: p.held, why, pnl, ret: pnl / cost, src: p.src });
+    s.hist.push({ code, q, buy: p.avg, sell: px, from: p.t, to: stamp(day, idx), held: p.held, why, pnl, ret: pnl / cost, src: p.src, tr: !!p.tr });
     p.q -= q;
     if (p.q <= 0) { delete s.pos[code]; s.ord = s.ord.filter(o => !(o.side === 'sell' && o.code === code)); }
+  }
+
+  // الوقف أولًا ثم الهدف. القمة ترفع الوقف المتحرك بعد انتهاء شمعتها، إلا إذا أغلقت الشمعة تحته فقد مرّ السعر به
+  function exits(s, code, b, day) {
+    const p = s.pos[code], [idx, o, h, l, c] = b, v = levels(p), why = () => locked(p) != null ? 'الوقف المتحرك' : 'وقف الخسارة';
+    if (v.stop != null && l <= v.stop) return sell(s, code, p.q, Math.min(o, v.stop), why(), day, idx);
+    if (v.target != null && h >= v.target) return sell(s, code, p.q, Math.max(o, v.target), 'جني الربح', day, idx);
+    if (!p.tr) return;
+    p.hi = Math.max(p.hi || p.avg, h);
+    const n = levels(p).stop;
+    if (locked(p) != null && c <= n) sell(s, code, p.q, n, why(), day, idx);
   }
 
   function bar(s, code, b, day) {
     const [idx, o, h, l, c] = b, at = stamp(day, idx);
     let p = s.pos[code];
     // حد التذبذب اليومي 10%: قفزة أكبر تعني منحة أو تجزئة، فنعدّل العدد والسعر معًا
-    if (p && Math.abs(o / p.last - 1) > 0.15) { const k = o / p.last; p.avg *= k; p.q = Math.round(p.q / k); p.last = o; s.note.push({ t: at, code, m: 'عُدّل عدد الأسهم والسعر بسبب إجراء من الشركة.' }); }
+    if (p && Math.abs(o / p.last - 1) > 0.15) { const k = o / p.last; p.avg *= k; if (p.hi) p.hi *= k; p.q = Math.round(p.q / k); p.last = o; s.note.push({ t: at, code, m: 'عُدّل عدد الأسهم والسعر بسبب إجراء من الشركة.' }); }
     const mine = s.ord.filter(x => x.code === code && x.at <= at), done = [], full = x => { done.push(x.id); s.ord = s.ord.filter(y => y.id !== x.id); };
     for (const x of mine) if (x.side === 'sell' && x.limit == null && s.pos[code]) { full(x); sell(s, code, x.q, o, 'بيع يدوي', day, idx); }
-    if ((p = s.pos[code])) {
-      const v = levels(p);
-      if (v.stop != null && l <= v.stop) sell(s, code, p.q, Math.min(o, v.stop), 'وقف الخسارة', day, idx);
-      else if (v.target != null && h >= v.target) sell(s, code, p.q, Math.max(o, v.target), 'جني الربح', day, idx);
-    }
+    if (s.pos[code]) exits(s, code, b, day);
     for (const x of mine) if (x.side === 'sell' && x.limit != null && s.pos[code] && !done.includes(x.id) && h >= x.limit) { full(x); sell(s, code, x.q, Math.max(o, x.limit), 'بيع بسعر محدد', day, idx); }
     for (const x of mine) if (x.side === 'buy') {
       if (x.limit == null) {
         full(x); buy(s, x, o, day, idx);
         // الشراء عند بداية الشمعة، فقد يلمس السعر الوقف أو الهدف داخلها
-        if ((p = s.pos[code])) { const v = levels(p); if (v.stop != null && l <= v.stop) sell(s, code, p.q, Math.min(o, v.stop), 'وقف الخسارة', day, idx); else if (v.target != null && h >= v.target) sell(s, code, p.q, Math.max(o, v.target), 'جني الربح', day, idx); }
+        if (s.pos[code]) exits(s, code, b, day);
       } else if (l <= x.limit) { full(x); buy(s, x, Math.min(o, x.limit), day, idx); }
     }
     if (s.pos[code]) s.pos[code].last = c;
@@ -109,6 +119,6 @@
 
   const score = h => ({ n: h.length, win: h.filter(x => x.pnl > 0).length, pnl: h.reduce((a, x) => a + x.pnl, 0), mean: h.length ? h.reduce((a, x) => a + x.ret, 0) / h.length : null });
 
-  const api = { FEE, fresh, place, cancel, run, equity, levels, free, selling, score, stamp };
+  const api = { FEE, fresh, place, cancel, run, equity, levels, locked, free, selling, score, stamp };
   if (typeof module !== 'undefined') module.exports = api; else root.Desk = api;
 })(this);

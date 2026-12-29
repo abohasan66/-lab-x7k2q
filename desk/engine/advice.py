@@ -17,6 +17,7 @@ import pandas as pd
 import intraday
 from desk import data
 from desk.backtest import day_trade as dt
+from desk.backtest import trail
 from desk.engine.paper_engine import REPORTS, closed_days, complete_days
 from desk.risk.risk_wall import load_limits
 
@@ -88,6 +89,20 @@ def live_picks(frames, store, min_value):
     return {day: (c, at.strftime("%H:%M"), m) for day, x in found.items() for at, _, c, m in [min(x)[:4]]}
 
 
+def trailing(five, r, cost):
+    """الصفقة نفسها بالوقف المتحرك، على شموع 5 دقائق."""
+    bars = five[five.index >= pd.Timestamp(f"{r['entry_day']} {r['time'] or '10:00'}")]
+    days = bars.index.normalize().unique()[:dt.HOLD + 1]
+    bars = bars[bars.index.normalize().isin(days)]
+    if bars.empty or str(days[0].date()) != r["entry_day"]:
+        return None
+    entry = r["entry"]
+    px, why, k = trail.walk(entry, *(bars[c].values for c in ("Open", "High", "Low", "Close")))
+    done = why != "time" or len(days) > dt.HOLD
+    return {"status": "closed" if done else "open", "price": float(px), "day": str(bars.index[k].date()),
+            "ret": float(px / entry - 1 - (cost if done else 0))}
+
+
 def result_live(five, day, time, cost):
     bars = five[five.index >= pd.Timestamp(f"{day} {time}")]
     if bars.empty or str(bars.index[0].date()) != day:
@@ -157,7 +172,10 @@ def run():
         if d is None or (r["kind"] == "live" and five is None):
             continue
         res = result_next(d, r["day"], cost) if r["kind"] == "next" else result_live(five, r["day"], r["time"], cost)
-        rows.append({**r, "methods": r["methods"].split(), **res})
+        res = {**r, "methods": r["methods"].split(), **res}
+        if res["status"] in ("open", "closed") and five is not None:
+            res["trail"] = trailing(five, res, cost)
+        rows.append(res)
     last = market.index[-1]
     now = {c: m for c, m in ranked.get(last, [])}      # كل الأسهم التي عليها إشارة في آخر جلسة
     # الاختيار نفسه لو طُبّق على كل جلسة ماضية

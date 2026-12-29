@@ -245,3 +245,13 @@ def test_close_advice_cancelled_outside_band():
                          index=pd.to_datetime(["2026-12-24", "2026-12-27"]))
         assert advice.result_next(d, "2026-12-24", 0)["status"] == status
     assert advice.result_next(d.iloc[:1], "2026-12-24", 0)["status"] == "pending"
+
+
+def test_trailing_stop():
+    from desk.backtest import trail
+    o, h, l, c = ([10, 10.1, 10.3, 10.45], [10.1, 10.3, 10.5, 10.46], [10, 10.1, 10.3, 10.35], [10.1, 10.3, 10.45, 10.36])
+    px, why, k = trail.walk(10, o, h, l, c)                      # وصل 5% ثم رجع إلى 4%
+    assert (round(px, 4), why, k) == (10.4, "trail", 3)
+    assert trail.walk(10, [10], [10.1], [9.6], [9.65])[:2] == (pytest.approx(9.7), "stop")
+    assert trail.walk(10, [10, 10.1], [10.35, 10.1], [10, 10], [10.33, 10])[0] == 10.1      # فجوة تحت الوقف
+    assert trail.level(10, 10.29) == pytest.approx(9.7) and trail.level(10, 10.3) == pytest.approx(10.2)
