@@ -350,7 +350,7 @@ svg.ch{width:100%;height:auto;display:block;direction:ltr}
 table.res{width:100%;border-collapse:collapse}table.res th,table.res td{padding:10px 4px;text-align:right;border-top:1px solid var(--line);font-size:15.5px}table.res thead th{border:0;color:var(--t2);font-weight:500;font-size:14px}table.res td{font-variant-numeric:tabular-nums}
 #toast{position:fixed;inset:auto 16px calc(92px + env(safe-area-inset-bottom));z-index:20;background:#10243f;color:#fff;border-radius:14px;padding:14px 16px;max-width:520px;margin:auto}#toast[hidden]{display:none}
 @media(min-width:760px){#pos,#ord{display:grid;grid-template-columns:1fr 1fr;gap:10px}}
-</style><meta name="ver" content="a10070c15e"></head><body><div class="wrap">
+</style><meta name="ver" content="f0beac97f5"></head><body><div class="wrap">
 <div class="bar"><h1>التداول الوهمي</h1><a href="index.html" target="_top">المختبر ←</a></div>
 <div class="seg" id="sec" role="group" aria-label="القسم"><button type="button" data-s="close">على الإغلاق</button><button type="button" data-s="live">لحظي</button></div><p class="muted" id="say" style="margin:0 0 12px"></p>
 <div class="acct"><div class="st" id="st" style="color:#b9c8de"><i></i><span id="sttx"></span></div>
@@ -360,7 +360,8 @@ table.res{width:100%;border-collapse:collapse}table.res th,table.res td{padding:
 <div id="exitbox" style="margin-top:24px"><h2 style="margin-top:0">طريقة البيع</h2><div class="seg" id="exit" role="group" aria-label="طريقة البيع"><button type="button" data-x="fixed">3% ثابتة</button><button type="button" data-x="trail">وقف متحرك</button></div><p class="muted" id="exitsay" style="margin:8px 0 24px"></p></div>
 <div id="strongbox" style="margin-bottom:24px" hidden><h2 id="strongh"></h2><div class="card list" id="strong"></div><p class="muted" id="strongnote" style="margin:8px 0 0"></p><button class="b" id="strongo" type="button" style="width:100%;margin-top:12px">افتح قسم «لحظي»</button></div>
 <main>
-<div class="view" id="v-port"><h2>أسهمي الوهمية</h2><div id="pos"></div><h2 id="ordh" hidden>أوامر تنتظر التنفيذ</h2><div id="ord"></div><div id="notes"></div></div>
+<div class="view" id="v-port"><h2>أسهمي الوهمية</h2><div id="pos"></div><h2 id="ordh" hidden>أوامر تنتظر التنفيذ</h2><div id="ord"></div><div id="notes"></div>
+<h2>مراجعة صفقاتي</h2><div class="card"><p class="muted" style="margin-top:0">انسخ صفقاتك الوهمية من القسمين، ثم الصقها في محادثتك مع كلود ليراجعها معك.</p><button class="b main" id="send" type="button" style="width:100%">انسخ صفقاتي</button></div></div>
 <div class="view" id="v-market" hidden><h2>السوق</h2><input class="in" id="q" type="search" placeholder="اسم السهم أو رمزه" aria-label="اسم السهم أو رمزه">
 <div class="chips" id="flt"><button type="button" data-k="all" aria-pressed="true">الأكثر سيولة</button><button type="button" data-k="up" aria-pressed="false">الأكثر ارتفاعًا</button><button type="button" data-k="down" aria-pressed="false">الأكثر انخفاضًا</button><button type="button" data-k="sig" aria-pressed="false">عليها إشارة</button><button type="button" data-k="pure" aria-pressed="false">النقية فقط</button></div>
 <div class="card list" id="stocks"></div></div>
@@ -778,6 +779,21 @@ $('reset').onclick = () => {
   const a = el('form'); a.append(head('ابدأ من جديد', 'تُحذف محفظتك وسجل صفقاتك في قسم «' + SEC[sec].n + '» من هذا الجهاز نهائيًا. القسم الآخر لا يتغير.')); const [w, i] = field('الرصيد الوهمي بالريال', 'cap', st.start); const b = el('button', 'b sell', 'احذف وابدأ'); b.style.width = '100%'; a.append(w, b); a.noValidate = true;
   a.onsubmit = e => { e.preventDefault(); const v = parseFloat(i.value); if (!(v >= 100)) return; st = Desk.fresh(v, now()); save(); close(); go('port'); load(); }; show(a);
 };
+// كشف نصي مقروء لصفقات القسمين الوهمية فقط. لا يُرسل شيء من الصفحة: المستخدم ينسخه ويلصقه بنفسه
+function report() {
+  const n = (x, d = 2) => x == null ? '-' : x.toFixed(d), p = x => x == null ? '-' : (x * 100).toFixed(2) + '%', at = t => t.slice(0, 16).replace('T', ' ');
+  const who = x => x.src && x.src !== 'me' ? 'نصيحة المستشار' : 'اختياري', L = ['صفقاتي الوهمية · أسعار ' + (px.asof || '-')];
+  for (const k in SEC) {
+    const s = book[k], eq = equity(s);
+    L.push('', '== ' + SEC[k].n + ' ==', 'القيمة ' + n(eq) + ' من ' + n(s.start, 0) + ' (' + p(eq / s.start - 1) + ')، النقد ' + n(s.cash));
+    for (const [c, x] of Object.entries(s.pos)) { const l = Desk.levels(x); L.push(['مفتوحة', c, name(c), x.q + ' سهم', 'شراء ' + n(x.avg) + ' ' + at(x.t), 'الآن ' + n(quote(c).p), 'وقف ' + n(l.stop), 'هدف ' + n(l.target), 'صبر ' + x.held + '/' + (x.hold ?? '-'), WAY[x.tr ? 'trail' : 'fixed'], who(x)].join(' | ')); }
+    for (const o of s.ord) L.push(['معلق', o.side === 'buy' ? 'شراء' : 'بيع', o.code, name(o.code), o.q + ' سهم', o.limit ? 'بسعر ' + n(o.limit) : 'بسعر السوق', 'أُرسل ' + at(o.at)].join(' | '));
+    for (const x of s.hist.slice(-40)) L.push(['منتهية', x.code, name(x.code), x.q + ' سهم', 'شراء ' + n(x.buy) + ' ' + at(x.from), 'بيع ' + n(x.sell) + ' ' + at(x.to), x.why, 'صافي ' + n(x.pnl) + ' (' + p(x.ret) + ')', WAY[x.tr ? 'trail' : 'fixed'], who(x)].join(' | '));
+    if (!s.hist.length && !s.ord.length && !Object.keys(s.pos).length) L.push('لا توجد صفقات.');
+  }
+  return L.join('\n');
+}
+$('send').onclick = async () => { try { await navigator.clipboard.writeText(report()); toast('نُسخت صفقاتك. الصقها الآن في محادثتك مع كلود.'); } catch (e) { toast('المتصفح منع النسخ.'); } };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText('desk1:' + btoa(unescape(encodeURIComponent(JSON.stringify(st))))); toast('نُسخت المحفظة. الصقها في الملاحظات لتستعيدها لاحقًا.'); } catch (e) { toast('المتصفح منع النسخ.'); } };
 $('paste').onclick = () => {
   const a = el('form'); a.append(head('استعد نسخة', 'الصق النص الذي نسخته. يحل محل محفظة قسم «' + SEC[sec].n + '» في هذا الجهاز.')); const i = el('textarea', 'in'); i.rows = 4; i.setAttribute('aria-label', 'نص النسخة'); const er = el('p', 'err'), b = el('button', 'b main', 'استعد'); b.style.width = '100%'; a.append(i, er, b);

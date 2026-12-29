@@ -277,6 +277,21 @@ $('reset').onclick = () => {
   const a = el('form'); a.append(head('ابدأ من جديد', 'تُحذف محفظتك وسجل صفقاتك في قسم «' + SEC[sec].n + '» من هذا الجهاز نهائيًا. القسم الآخر لا يتغير.')); const [w, i] = field('الرصيد الوهمي بالريال', 'cap', st.start); const b = el('button', 'b sell', 'احذف وابدأ'); b.style.width = '100%'; a.append(w, b); a.noValidate = true;
   a.onsubmit = e => { e.preventDefault(); const v = parseFloat(i.value); if (!(v >= 100)) return; st = Desk.fresh(v, now()); save(); close(); go('port'); load(); }; show(a);
 };
+// كشف نصي مقروء لصفقات القسمين الوهمية فقط. لا يُرسل شيء من الصفحة: المستخدم ينسخه ويلصقه بنفسه
+function report() {
+  const n = (x, d = 2) => x == null ? '-' : x.toFixed(d), p = x => x == null ? '-' : (x * 100).toFixed(2) + '%', at = t => t.slice(0, 16).replace('T', ' ');
+  const who = x => x.src && x.src !== 'me' ? 'نصيحة المستشار' : 'اختياري', L = ['صفقاتي الوهمية · أسعار ' + (px.asof || '-')];
+  for (const k in SEC) {
+    const s = book[k], eq = equity(s);
+    L.push('', '== ' + SEC[k].n + ' ==', 'القيمة ' + n(eq) + ' من ' + n(s.start, 0) + ' (' + p(eq / s.start - 1) + ')، النقد ' + n(s.cash));
+    for (const [c, x] of Object.entries(s.pos)) { const l = Desk.levels(x); L.push(['مفتوحة', c, name(c), x.q + ' سهم', 'شراء ' + n(x.avg) + ' ' + at(x.t), 'الآن ' + n(quote(c).p), 'وقف ' + n(l.stop), 'هدف ' + n(l.target), 'صبر ' + x.held + '/' + (x.hold ?? '-'), WAY[x.tr ? 'trail' : 'fixed'], who(x)].join(' | ')); }
+    for (const o of s.ord) L.push(['معلق', o.side === 'buy' ? 'شراء' : 'بيع', o.code, name(o.code), o.q + ' سهم', o.limit ? 'بسعر ' + n(o.limit) : 'بسعر السوق', 'أُرسل ' + at(o.at)].join(' | '));
+    for (const x of s.hist.slice(-40)) L.push(['منتهية', x.code, name(x.code), x.q + ' سهم', 'شراء ' + n(x.buy) + ' ' + at(x.from), 'بيع ' + n(x.sell) + ' ' + at(x.to), x.why, 'صافي ' + n(x.pnl) + ' (' + p(x.ret) + ')', WAY[x.tr ? 'trail' : 'fixed'], who(x)].join(' | '));
+    if (!s.hist.length && !s.ord.length && !Object.keys(s.pos).length) L.push('لا توجد صفقات.');
+  }
+  return L.join('\n');
+}
+$('send').onclick = async () => { try { await navigator.clipboard.writeText(report()); toast('نُسخت صفقاتك. الصقها الآن في محادثتك مع كلود.'); } catch (e) { toast('المتصفح منع النسخ.'); } };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText('desk1:' + btoa(unescape(encodeURIComponent(JSON.stringify(st))))); toast('نُسخت المحفظة. الصقها في الملاحظات لتستعيدها لاحقًا.'); } catch (e) { toast('المتصفح منع النسخ.'); } };
 $('paste').onclick = () => {
   const a = el('form'); a.append(head('استعد نسخة', 'الصق النص الذي نسخته. يحل محل محفظة قسم «' + SEC[sec].n + '» في هذا الجهاز.')); const i = el('textarea', 'in'); i.rows = 4; i.setAttribute('aria-label', 'نص النسخة'); const er = el('p', 'err'), b = el('button', 'b main', 'استعد'); b.style.width = '100%'; a.append(i, er, b);
