@@ -115,7 +115,7 @@ def sahmk_tasi():
     mins = now.hour * 60 + now.minute
     trading = now.weekday() not in (4, 5)                      # الجمعة والسبت إجازة
     if trading and mins >= 15 * 60 + 20:
-        label = f"إغلاق اليوم {now.strftime('%Y-%m-%d')}"
+        label = f"إغلاق {('الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد')[now.weekday()]} {now.strftime('%Y-%m-%d')}"
         h.loc[now.strftime("%Y-%m-%d")] = [float(val), float(chg) if chg is not None else np.nan]   # يُحفظ بعد الإغلاق فقط
         h.sort_index().to_csv(path)
     elif trading and mins >= 10 * 60 + 15:
