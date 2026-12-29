@@ -1,5 +1,5 @@
 {
- "day": "2026-12-28",
+ "day": "2026-12-29",
  "rows": [
   {
    "kind": "next",
@@ -74,7 +74,21 @@
     "site:weinstein",
     "site:rs"
    ],
-   "status": "pending"
+   "entry": 13.9399995803833,
+   "entry_day": "2026-12-29",
+   "stop": 13.521799592971801,
+   "target": 14.3581995677948,
+   "status": "closed",
+   "exit": 13.521799592971801,
+   "exit_day": "2026-12-29",
+   "why": "stop",
+   "ret": -0.03556000000000003,
+   "trail": {
+    "status": "closed",
+    "price": 13.521799592971801,
+    "day": "2026-12-29",
+    "ret": -0.03556000000000003
+   }
   },
   {
    "kind": "live",
@@ -102,60 +116,101 @@
     "day": "2026-12-28",
     "ret": 0.024440000000000028
    }
+  },
+  {
+   "kind": "next",
+   "day": "2026-12-29",
+   "code": "1304",
+   "time": "",
+   "methods": [
+    "site:fastcross",
+    "site:obv"
+   ],
+   "status": "pending"
+  },
+  {
+   "kind": "live",
+   "day": "2026-12-29",
+   "code": "8150",
+   "time": "11:00",
+   "methods": [
+    "orb",
+    "volbreak",
+    "lwvb"
+   ],
+   "entry": 6.55,
+   "entry_day": "2026-12-29",
+   "stop": 6.3534999999999995,
+   "target": 6.7465,
+   "status": "closed",
+   "exit": 6.3534999999999995,
+   "exit_day": "2026-12-29",
+   "why": "stop",
+   "ret": -0.03556000000000003,
+   "trail": {
+    "status": "closed",
+    "price": 6.3534999999999995,
+    "day": "2026-12-29",
+    "ret": -0.03556000000000003
+   }
   }
  ],
  "signals": {
-  "4061": [
-   "site:breakout",
-   "site:high52",
-   "site:obv",
-   "site:turtle",
-   "site:weinstein",
-   "site:rs"
+  "1304": [
+   "site:fastcross",
+   "site:obv"
+  ],
+  "2222": [
+   "site:high52"
+  ],
+  "7203": [
+   "site:crs_vol"
+  ],
+  "4250": [
+   "site:elder"
+  ],
+  "7020": [
+   "site:fastcross"
+  ],
+  "4147": [
+   "site:adx"
   ],
   "4130": [
-   "site:elder",
-   "desk:dip_s3"
+   "site:holygrail"
   ],
-  "3007": [
-   "site:obv",
-   "desk:trend_s3"
+  "6017": [
+   "site:adx"
   ],
-  "2110": [
-   "site:rsi2",
-   "desk:dip_s3"
-  ],
-  "4165": [
-   "site:fastcross",
-   "site:elder"
-  ],
-  "1325": [
-   "site:elder"
+  "4003": [
+   "site:obv"
   ],
   "7211": [
    "site:rsi2"
   ],
-  "4310": [
-   "site:rsi2"
+  "7030": [
+   "site:obv"
   ],
   "6018": [
    "site:rsi2"
   ],
-  "8260": [
+  "8150": [
+   "site:holygrail"
+  ],
+  "4031": [
+   "site:macd"
+  ],
+  "6014": [
    "site:elder"
   ],
-  "4150": [
-   "desk:reversion_s3"
-  ],
-  "2250": [
-   "site:crs_fb"
+  "4165": [
+   "site:obv"
   ]
  },
  "past": {
   "next": {
-   "n": 942,
-   "win": 386,
-   "mean": -0.007741503949908206
+   "n": 944,
+   "win": 389,
+   "mean": -0.007636111942375823
   },
   "live": {
    "n": 67,
@@ -163,13 +218,13 @@
    "mean": -0.011072143444783982
   }
  },
- "past_from": "2022-03-28",
+ "past_from": "2022-03-29",
  "live_from": "2026-09-17",
  "cost": 0.00556,
  "score": {
-  "n": 2,
+  "n": 4,
   "win": 2,
-  "mean": 0.024440000000000028
+  "mean": -0.005560000000000001
  },
  "cash": 100000,
  "size": 30000,
@@ -184,6 +239,10 @@
    [
     "2026-12-28",
     100000
+   ],
+   [
+    "2026-12-29",
+    98933.2
    ]
   ],
   "live": [
@@ -194,6 +253,10 @@
    [
     "2026-12-28",
     101466.4
+   ],
+   [
+    "2026-12-29",
+    100399.6
    ]
   ]
  },
