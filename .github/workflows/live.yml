@@ -90,4 +90,8 @@ jobs:
             echo "dispatched next"
           else
             echo "outside session; chain stops"
+            # بعد آخر تحديث للجلسة يبدأ المختبر فورًا وينتظر الإغلاق النهائي، بدل انتظار جدولة جيتهب المتأخرة
+            if { [ "$D" -le 4 ] || [ "$D" -eq 7 ]; } && [ "$MIN" -ge 930 ] && [ "$MIN" -lt 960 ]; then
+              gh api -X POST "repos/${{ github.repository }}/actions/workflows/lab.yml/dispatches" -f ref=main -f early=true
+            fi
           fi
