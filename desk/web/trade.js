@@ -42,19 +42,19 @@ async function load() {
       cache[d] = { ...await q.json(), tag: px.asof };
     }));
     // أوامر المحادثة تُقرأ قبل حساب الشموع الجديدة، حتى تُنفذ بسعر وقتها. إن تعذرت قراءتها ننتظر دقيقتين ثم نكمل
-    if (!await fetchBox() && ++boxFail < 3) { draw(); return; } boxFail = 0;
+    if (!await fetchBox(need.map(d => cache[d])) && ++boxFail < 3) { draw(); return; } boxFail = 0;
     for (const s of Object.values(book)) Desk.run(s, need.filter(d => d >= s.created.slice(0, 10)).map(d => cache[d])), Desk.tidy(s); save();
   } catch (e) { failed = true; }
   draw();
 }
 let boxFail = 0;
-async function fetchBox() {
+async function fetchBox(days) {
   if (!link || link.bad) return true;
   try {
     const g = await api('/contents/orders.json', link.key); if (g.status === 404) return true;
     if (g.status === 401 || g.status === 403) { link.bad = true; keep(); linkView(); return true; } if (!g.ok) return false;
     const j = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob((await g.json()).content.replace(/\s/g, '')), c => c.charCodeAt(0)))); let n = 0;
-    for (const k in book) n += Desk.inbox(book[k], k, j.orders || [], way, c => !!S[c]);
+    for (const k in book) n += Desk.inbox(book[k], k, j.orders || [], way, c => !!S[c], days);
     if (n) { save(); toast(n === 1 ? 'وصل أمر وهمي من محادثتك مع كلود.' : 'وصلت ' + n + ' أوامر وهمية من محادثتك مع كلود.'); }
     return true;
   } catch (e) { return false; }

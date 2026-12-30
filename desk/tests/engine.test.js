@@ -99,3 +99,14 @@ t('أوامر المحادثة: شراء ثم بيع والمنصة مغلقة',
   a.equal(s.hist.length, 1); near(s.hist[0].sell, 10.2); a.equal(s.ord.length, 0);
   D.inbox(s, 'live', [{ ...b, id: '3', side: 'sell', at: '2026-12-27T14:00:00' }, { ...b, id: '4', code: 'Q', side: 'buy', at: '2026-12-27T14:00:00' }], 'fixed', c => c === 'X'); a.equal(s.ord.length, 0); a.equal(s.note.length, 2);
 });
+
+t('أمر ضاع قبل وصوله: يُحسب من وقته كأنه وصل، سواء كانت الصفقة مفتوحة أو انتهت', () => {
+  const X = () => true, x = { id: 'b', sec: 'back-close', side: 'buy', code: 'X', pct: .1, ref: 10, at: '2026-12-27T09:55:00', min: 9.7, max: 10.1 };
+  const all = [[0, 10.05, 10.1, 10, 10], [1, 10, 10.1, 9.9, 9.9], [2, 9.9, 9.9, 9.7, 9.7], [3, 9.8, 9.8, 9.8, 9.8], [4, 9.8, 9.8, 9.8, 9.8]], strip = s => JSON.stringify([s.pos, s.hist, s.ord, Math.round(s.cash * 100)]);
+  for (const n of [2, 3, 5]) {
+    const now = day('2026-12-27', all.slice(0, n), false), end = day('2026-12-27', all), s = D.fresh(100000, '2026-12-26T08:00:00'), w = D.fresh(100000, '2026-12-26T08:00:00');
+    D.run(s, [now]); a.equal(D.inbox(s, 'close', [x], 'fixed', X, [now]), 1); a.equal(D.inbox(s, 'close', [x], 'fixed', X, [now]), 0); D.run(s, [end]);
+    D.inbox(w, 'close', [{ ...x, sec: 'close' }], 'fixed', X); D.run(w, [end]); a.equal(strip(s), strip(w)); a.equal(s.hist.length, 1);
+  }
+  const s = D.fresh(100000, '2026-12-26T08:00:00'); a.equal(D.inbox(s, 'live', [x], 'fixed', X), 0);
+});

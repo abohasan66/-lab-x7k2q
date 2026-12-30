@@ -82,11 +82,11 @@ def send(order):
     return order
 
 
-def make(side, code, price, sec="live", pct=10, low=None, high=None):
+def make(side, code, price, sec="live", pct=10, low=None, high=None, at=None):
     if not (0 < pct <= 100 and price > 0):
         raise SystemExit("الحجم أو السعر غير صحيح.")
-    at = riyadh()
-    order = {"id": f"{at}-{side}-{code}", "sec": sec, "side": side, "code": code, "ref": price, "at": at}
+    back, at = at is not None, at or riyadh()
+    order = {"id": f"{at}-{side}-{code}", "sec": ("back-" if back else "") + sec, "side": side, "code": code, "ref": price, "at": at}
     if side == "buy":
         order["pct"] = pct / 100
         if low and high:
@@ -104,13 +104,14 @@ def main():
     p.add_argument("--pct", type=float, default=10)
     p.add_argument("--min", type=float)
     p.add_argument("--max", type=float)
+    p.add_argument("--at", help="وقت أمر ضاع، مثل 2026-12-30T09:55:00: يُنفذ بسعر ذلك الوقت. للأوامر التي ضاعت بخلل منا فقط")
     a = p.parse_args()
     names = pd.read_csv(data.ROOT + "/universe.csv", dtype={"code": str}, encoding="utf-8-sig").set_index("code")["name"]
     print(a.code, names.get(a.code, "ليس في القائمة النقية"))
     if a.do == "check":
         out = check(a.code, a.price, a.day_high or 0)
     else:
-        out = send(make(a.do, a.code, a.price, a.sec, a.pct, a.min, a.max))
+        out = send(make(a.do, a.code, a.price, a.sec, a.pct, a.min, a.max, a.at))
     print(json.dumps(out, ensure_ascii=False, indent=1))
 
 

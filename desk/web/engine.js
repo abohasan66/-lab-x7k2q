@@ -135,10 +135,17 @@
 
   // أوامر وصلت من المحادثة. كل أمر يُنفذ مرة واحدة (s.box)، وبعد وقت كتابته، ولا يغيّر أي صفقة أخرى.
   // way: طريقة البيع المختارة في المنصة. known: هل السهم موجود في المنصة
-  function inbox(s, sec, list, way, known) {
+  // قسم «back-close» أو «back-live»: أمر ضاع قبل أن يصل إلى المحفظة، فنحسبه من وقته الأصلي حتى آخر شمعة حسبتها المحفظة
+  function late(s, o, days) {
+    const c = s.cursor, t = fresh(s.cash, o.at); t.ord = [o];
+    run(t, !c ? [] : days.filter(d => d.day >= o.at.slice(0, 10) && d.day <= c.day).map(d => d.day < c.day || c.closed ? d
+      : { day: d.day, final: false, s: { [o.code]: (d.s[o.code] || []).filter(b => b[0] <= c.idx), '': [[c.idx + 1]] } }));
+    s.cash += t.cash - t.start; Object.assign(s.pos, t.pos); s.hist.push(...t.hist); s.ord.push(...t.ord); s.note.push(...t.note);
+  }
+  function inbox(s, sec, list, way, known, days = []) {
     s.box = s.box || []; let n = 0;
     for (const x of [...list].sort((a, b) => a.at < b.at ? -1 : 1)) {
-      if (x.sec !== sec || s.box.includes(x.id) || !(x.at >= s.created)) continue;
+      if ((x.sec !== sec && x.sec !== 'back-' + sec) || s.box.includes(x.id) || !(x.at >= s.created)) continue;
       s.box.push(x.id); n++;
       const say = m => s.note.push({ t: x.at, code: x.code, m });
       if (!known(x.code)) { say('لم يُسجل أمر المحادثة: السهم غير موجود في المنصة.'); continue; }
@@ -153,6 +160,7 @@
       const q = x.q || Math.floor(Math.min(free(s), (s.cash + Object.values(s.pos).reduce((a, p) => a + p.q * p.last, 0)) * (x.pct || .1)) / (x.ref * (1 + FEE)));
       const e = place(s, { ...base, q, sl: .03, tp: way === 'trail' ? null : .03, hold: 2, ...(way === 'trail' ? { tr: true } : {}), ...(x.min ? { min: x.min, max: x.max } : {}) }, x.at);
       if (e) say('لم يُسجل أمر المحادثة: ' + e);
+      else if (x.sec !== sec) late(s, s.ord.pop(), days);
     }
     s.box = s.box.slice(-200);
     return n;
