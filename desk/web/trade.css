@@ -41,3 +41,4 @@ table.res{width:100%;border-collapse:collapse}table.res th,table.res td{padding:
 @media(min-width:760px){#pos,#ord{display:grid;grid-template-columns:1fr 1fr;gap:10px}}
 
 .call.wait{border-right-color:#10243f}.call.wait .word{color:#10243f}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.verd{border-radius:12px;padding:12px 16px;margin:12px 0}.verd b{display:block;font-size:22px;line-height:1.4}.verd.yes{background:#eef6f0}.verd.yes b{color:#0b6b2a}.verd.no{background:#fbeeee}.verd.no b{color:#b3282a}
+.acct .both{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.16)}.acct .both small{margin-bottom:4px}.acct .both div{display:flex;justify-content:space-between;gap:12px;line-height:1.75;font-size:16px}.acct .both div:last-child{font-weight:700}

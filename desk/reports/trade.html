@@ -352,12 +352,14 @@ table.res{width:100%;border-collapse:collapse}table.res th,table.res td{padding:
 @media(min-width:760px){#pos,#ord{display:grid;grid-template-columns:1fr 1fr;gap:10px}}
 
 .call.wait{border-right-color:#10243f}.call.wait .word{color:#10243f}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.verd{border-radius:12px;padding:12px 16px;margin:12px 0}.verd b{display:block;font-size:22px;line-height:1.4}.verd.yes{background:#eef6f0}.verd.yes b{color:#0b6b2a}.verd.no{background:#fbeeee}.verd.no b{color:#b3282a}
-</style><meta name="ver" content="f95244fbb4"></head><body><div class="wrap">
+.acct .both{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.16)}.acct .both small{margin-bottom:4px}.acct .both div{display:flex;justify-content:space-between;gap:12px;line-height:1.75;font-size:16px}.acct .both div:last-child{font-weight:700}
+</style><meta name="ver" content="07ae4e3c0e"></head><body><div class="wrap">
 <div class="bar"><h1>التداول الوهمي</h1><a href="index.html" target="_top">المختبر ←</a></div>
 <div class="seg" id="sec" role="group" aria-label="القسم"><button type="button" data-s="close">على الإغلاق</button><button type="button" data-s="live">لحظي</button></div><p class="muted" id="say" style="margin:0 0 12px"></p>
 <div class="acct"><div class="st" id="st" style="color:#b9c8de"><i></i><span id="sttx"></span></div>
-<small style="margin-top:10px">قيمة المحفظة بالريال الوهمي</small><div class="tot" id="tot"></div><b id="all"></b>
-<div class="row"><div><small>النقد المتاح</small><b id="cash"></b></div><div><small>قيمة الأسهم</small><b id="val"></b></div><div><small>ربح آخر جلسة</small><b id="day"></b></div></div></div>
+<small style="margin-top:10px" id="which"></small><div class="tot" id="tot"></div><b id="all"></b>
+<div class="row"><div><small>النقد المتاح</small><b id="cash"></b></div><div><small>قيمة الأسهم</small><b id="val"></b></div><div><small>ربح آخر جلسة</small><b id="day"></b></div></div>
+<div class="both"><small>ربحك وخسارتك منذ البداية في القسمين</small><div><span>على الإغلاق</span><b id="bclose"></b></div><div><span>لحظي</span><b id="blive"></b></div><div><span>المجموع</span><b id="bsum"></b></div></div></div>
 <p class="card err" id="nosave" hidden>المتصفح يمنع الحفظ، فستضيع محفظتك عند إغلاق الصفحة. افتحها خارج التصفح الخاص.</p>
 <div id="sigbox" class="card call wait" style="margin-top:24px" hidden><small class="muted">إشارة لحظية جديدة</small><p id="sigsay" style="font-weight:600;margin:4px 0 12px"></p><button class="b main" id="siggo" type="button" style="width:100%">افحص السعر</button></div>
 <div id="exitbox" style="margin-top:24px"><h2 style="margin-top:0">طريقة البيع</h2><div class="seg" id="exit" role="group" aria-label="طريقة البيع"><button type="button" data-x="fixed">3% ثابتة</button><button type="button" data-x="trail">وقف متحرك</button></div><p class="muted" id="exitsay" style="margin:8px 0 24px"></p></div>
@@ -842,6 +844,9 @@ function draw() {
   strongView(); const sg0 = signal(), hot = tab === 'port' && sg0 && sg0.g && !sg0.late && !st.pos[sg0.c]; $('sigbox').hidden = !hot; if (hot) $('sigsay').textContent = name(sg0.c) + '، الساعة ' + iso(sg0.at) + '. لا تدخل قبل فحص السعر.';
   const q = equity(), all = q - st.start, prev = [...st.eq].filter(x => x[0] < (lastDay() ? lastDay().day : '9')).pop(), t = now(), day = lastDay() && lastDay().day >= st.created.slice(0, 10) ? q - (prev ? prev[1] : st.start) : 0;
   $('tot').textContent = f(q); $('all').textContent = sg(all) + ' ريال (' + pc(all / st.start) + ')'; $('all').className = 'n ' + (all > .005 ? 'g' : all < -.005 ? 'l' : '');
+  // القسمان معًا، حتى لا تبدو خسارة أحدهما كأنها اختفت عند فتح الآخر
+  const gain = k => equity(book[k]) - book[k].start, put = (i, x) => { $(i).textContent = sg(x) + ' ريال'; $(i).className = 'n ' + (x > .5 ? 'g' : x < -.5 ? 'l' : ''); };
+  $('which').textContent = 'محفظة «' + SEC[sec].n + '» بالريال الوهمي'; put('bclose', gain('close')); put('blive', gain('live')); put('bsum', gain('close') + gain('live'));
   $('cash').textContent = f(Desk.free(st), 0); $('val').textContent = f(q - st.cash, 0); $('day').textContent = sg(day); $('day').className = 'n ' + (day > .005 ? 'g' : day < -.005 ? 'l' : '');
   $('st').className = 'st' + (open(t) ? ' on' : ''); $('sttx').textContent = failed ? 'تعذر جلب الأسعار، نعرض آخر إغلاق' : (open(t) ? 'الجلسة مفتوحة' : 'السوق مغلق') + (lastDay() && lastDay().final && !open(t) ? ' · إغلاق ' + short(lastDay().day) : px.asof ? ' · أسعار ' + short(px.asof.replace(' ', 'T')) : '');
   $('nosave').hidden = saved; $('say').textContent = SEC[sec].say; document.querySelectorAll('#sec button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === sec));

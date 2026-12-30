@@ -294,6 +294,9 @@ function draw() {
   strongView(); const sg0 = signal(), hot = tab === 'port' && sg0 && sg0.g && !sg0.late && !st.pos[sg0.c]; $('sigbox').hidden = !hot; if (hot) $('sigsay').textContent = name(sg0.c) + '، الساعة ' + iso(sg0.at) + '. لا تدخل قبل فحص السعر.';
   const q = equity(), all = q - st.start, prev = [...st.eq].filter(x => x[0] < (lastDay() ? lastDay().day : '9')).pop(), t = now(), day = lastDay() && lastDay().day >= st.created.slice(0, 10) ? q - (prev ? prev[1] : st.start) : 0;
   $('tot').textContent = f(q); $('all').textContent = sg(all) + ' ريال (' + pc(all / st.start) + ')'; $('all').className = 'n ' + (all > .005 ? 'g' : all < -.005 ? 'l' : '');
+  // القسمان معًا، حتى لا تبدو خسارة أحدهما كأنها اختفت عند فتح الآخر
+  const gain = k => equity(book[k]) - book[k].start, put = (i, x) => { $(i).textContent = sg(x) + ' ريال'; $(i).className = 'n ' + (x > .5 ? 'g' : x < -.5 ? 'l' : ''); };
+  $('which').textContent = 'محفظة «' + SEC[sec].n + '» بالريال الوهمي'; put('bclose', gain('close')); put('blive', gain('live')); put('bsum', gain('close') + gain('live'));
   $('cash').textContent = f(Desk.free(st), 0); $('val').textContent = f(q - st.cash, 0); $('day').textContent = sg(day); $('day').className = 'n ' + (day > .005 ? 'g' : day < -.005 ? 'l' : '');
   $('st').className = 'st' + (open(t) ? ' on' : ''); $('sttx').textContent = failed ? 'تعذر جلب الأسعار، نعرض آخر إغلاق' : (open(t) ? 'الجلسة مفتوحة' : 'السوق مغلق') + (lastDay() && lastDay().final && !open(t) ? ' · إغلاق ' + short(lastDay().day) : px.asof ? ' · أسعار ' + short(px.asof.replace(' ', 'T')) : '');
   $('nosave').hidden = saved; $('say').textContent = SEC[sec].say; document.querySelectorAll('#sec button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === sec));
