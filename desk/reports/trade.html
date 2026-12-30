@@ -353,14 +353,15 @@ table.res{width:100%;border-collapse:collapse}table.res th,table.res td{padding:
 
 .call.wait{border-right-color:#10243f}.call.wait .word{color:#10243f}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.verd{border-radius:12px;padding:12px 16px;margin:12px 0}.verd b{display:block;font-size:22px;line-height:1.4}.verd.yes{background:#eef6f0}.verd.yes b{color:#0b6b2a}.verd.no{background:#fbeeee}.verd.no b{color:#b3282a}
 .acct .both{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.16)}.acct .both small{margin-bottom:4px}.acct .both div{display:flex;justify-content:space-between;gap:12px;line-height:1.75;font-size:16px}.acct .both div:last-child{font-weight:700}
-</style><meta name="ver" content="07ae4e3c0e"></head><body><div class="wrap">
+</style><meta name="ver" content="e4399792fc"></head><body><div class="wrap">
 <div class="bar"><h1>التداول الوهمي</h1><a href="index.html" target="_top">المختبر ←</a></div>
 <div class="seg" id="sec" role="group" aria-label="القسم"><button type="button" data-s="close">على الإغلاق</button><button type="button" data-s="live">لحظي</button></div><p class="muted" id="say" style="margin:0 0 12px"></p>
 <div class="acct"><div class="st" id="st" style="color:#b9c8de"><i></i><span id="sttx"></span></div>
-<small style="margin-top:10px" id="which"></small><div class="tot" id="tot"></div><b id="all"></b>
+<small style="margin-top:10px" id="which"></small><div class="tot" id="tot"></div><b id="all"></b><small id="orig" style="margin-top:4px"></small>
 <div class="row"><div><small>النقد المتاح</small><b id="cash"></b></div><div><small>قيمة الأسهم</small><b id="val"></b></div><div><small>ربح آخر جلسة</small><b id="day"></b></div></div>
-<div class="both"><small>ربحك وخسارتك منذ البداية في القسمين</small><div><span>على الإغلاق</span><b id="bclose"></b></div><div><span>لحظي</span><b id="blive"></b></div><div><span>المجموع</span><b id="bsum"></b></div></div></div>
+<div class="both"><small>ربحك وخسارتك منذ البداية</small><div><span>على الإغلاق</span><b id="bclose"></b></div><div><span>لحظي</span><b id="blive"></b></div><div><span>المجموع</span><b id="bsum"></b></div></div></div>
 <p class="card err" id="nosave" hidden>المتصفح يمنع الحفظ، فستضيع محفظتك عند إغلاق الصفحة. افتحها خارج التصفح الخاص.</p>
+<div class="card" id="other" style="margin-top:12px" hidden><b>محفظتك ليست في هذا المتصفح؟</b><p class="muted" style="margin:4px 0 0">كل متصفح له محفظة مستقلة، وهذه لم تُربط بعد. إذا تداولت من قبل، فافتح المنصة من اختصار الموقع على شاشتك الرئيسية، ولا ترسل أوامرك من هنا.</p></div>
 <div id="sigbox" class="card call wait" style="margin-top:24px" hidden><small class="muted">إشارة لحظية جديدة</small><p id="sigsay" style="font-weight:600;margin:4px 0 12px"></p><button class="b main" id="siggo" type="button" style="width:100%">افحص السعر</button></div>
 <div id="exitbox" style="margin-top:24px"><h2 style="margin-top:0">طريقة البيع</h2><div class="seg" id="exit" role="group" aria-label="طريقة البيع"><button type="button" data-x="fixed">3% ثابتة</button><button type="button" data-x="trail">وقف متحرك</button></div><p class="muted" id="exitsay" style="margin:8px 0 24px"></p></div>
 <div id="strongbox" style="margin-bottom:24px" hidden><h2 id="strongh"></h2><div class="card list" id="strong"></div><p class="muted" id="strongnote" style="margin:8px 0 0"></p><button class="b" id="strongo" type="button" style="width:100%;margin-top:12px">افتح قسم «لحظي»</button></div>
@@ -377,7 +378,7 @@ table.res{width:100%;border-collapse:collapse}table.res th,table.res td{padding:
 <div class="card sum" id="stats"></div><p class="muted">ربحك يشمل الأسهم التي لم تبعها بعد. يبدأ المستشار بـ 100,000 ريال وهمي ويشتري بـ 30,000 في كل نصيحة، ولكل قسم محفظة مستقلة. أرقام المستشار وتاسي تتحدث بعد الإغلاق.</p>
 <h2>أي طريقة بيع أفضل؟</h2><div class="card"><table class="res"><thead><tr><th></th><th>أنا</th><th>المستشار</th></tr></thead><tbody id="ways"></tbody></table><p class="muted" style="margin:12px 0 0">متوسط الصفقة المنتهية بعد التكاليف، من القسمين ومنذ البداية. تُحسب نصائح المستشار نفسها بالطريقتين، فالمقارنة عادلة. انتظر 30 صفقة على الأقل قبل الحكم.</p></div>
 <h2>كشف الصفقات</h2><div class="card list" id="hist"></div>
-<h2>إدارة المحفظة</h2><div class="card"><p class="muted">لكل قسم محفظته. محفظتك محفوظة في هذا المتصفح، ولا يراها زوار الموقع. إذا مسحت بيانات المتصفح أو غيّرت الجوال فانسخها أولًا.</p><div class="btns"><button class="b" id="copy" type="button">انسخ المحفظة</button><button class="b" id="paste" type="button">استعد نسخة</button></div><div class="btns"><button class="b" id="reset" type="button">ابدأ من جديد أو غيّر الرصيد</button></div></div></div>
+<h2>إدارة المحفظة</h2><div class="card"><p class="muted">رصيدك واحد للقسمين، ولكل قسم صفقاته. محفظتك محفوظة في هذا المتصفح، ولا يراها زوار الموقع. إذا مسحت بيانات المتصفح أو غيّرت الجوال فانسخها أولًا.</p><div class="btns"><button class="b" id="copy" type="button">انسخ المحفظة</button><button class="b" id="paste" type="button">استعد نسخة</button></div><div class="btns"><button class="b" id="reset" type="button">ابدأ من جديد أو غيّر الرصيد</button></div></div></div>
 </main><p class="muted" style="margin-top:18px">كل الأموال هنا وهمية، والنصائح تجربة وليست توصية. أسعار Yahoo متأخرة نحو 15 دقيقة. العمولة المحسوبة <bdi>0.178%</bdi> لكل عملية مع الضريبة.</p></div>
 <nav class="tabs" role="tablist" aria-label="أقسام المنصة"><button role="tab" type="button" data-t="port">محفظتي</button><button role="tab" type="button" data-t="market">السوق</button><button role="tab" type="button" data-t="advice">المستشار</button><button role="tab" type="button" data-t="results">النتائج</button></nav>
 <dialog id="dlg"><div class="dsheet" id="body"></div></dialog><div id="toast" role="status" hidden></div>
@@ -609,6 +610,8 @@ async function fetchBox() {
     return true;
   } catch (e) { return false; }
 }
+// رصيد واحد للقسمين: خسارة أحدهما تُخصم من النقد المتاح في الآخر
+const avail = () => Math.max(0, Math.min(Desk.free(st), book.close.start + Object.values(book).reduce((a, s) => a + Desk.free(s) - s.start, 0)));
 const lastDay = () => cache[px.days[px.days.length - 1]];
 function quote(c) {
   const s = S[c], d = lastDay(), b = d && d.s[c];
@@ -763,7 +766,7 @@ function ticket(c, side, src) {
   a.append(head((buy ? 'شراء ' : 'بيع ') + name(c), 'آخر سعر ' + f(z) + ' ريال، متأخر نحو 15 دقيقة'));
   const seg = el('div', 'seg'); const kb = [['mkt', 'بسعر السوق'], ['lim', 'بسعر أحدده']].map(([k, x]) => { const b = btn('', x, () => { kind = k; upd(); }); seg.append(b); return [k, b]; }); a.append(seg);
   const [lw, li] = field('السعر الذي تقبله', 'lim', z.toFixed(2)); a.append(lw);
-  const max = () => buy ? Math.floor(Desk.free(st) / ((kind === 'lim' && +li.value || z) * (1 + Desk.FEE))) : p.q - Desk.selling(st, c);
+  const max = () => buy ? Math.floor(avail() / ((kind === 'lim' && +li.value || z) * (1 + Desk.FEE))) : p.q - Desk.selling(st, c);
   const qw = el('div', 'f'), ql = el('label', '', 'عدد الأسهم'), row = el('div', 'qty'), qi = el('input', 'in'); ql.htmlFor = qi.id = 'qty'; qi.type = 'number'; qi.inputMode = 'numeric'; qi.min = 1; qi.step = 1; qi.value = buy ? Math.max(1, Math.floor(max() * .1)) : max();
   const stp = (x, n) => { const b = btn('b', x, () => { qi.value = Math.max(1, (parseInt(qi.value) || 0) + n * Math.max(1, Math.round(max() / 100))); upd(); }); b.setAttribute('aria-label', n > 0 ? 'زد العدد' : 'أنقص العدد'); return b; };
   row.append(stp('+', 1), qi, stp('−', -1)); qw.append(ql, row); a.append(qw);
@@ -781,12 +784,12 @@ function ticket(c, side, src) {
     const q = parseInt(qi.value) || 0, r = kind === 'lim' && +li.value || z, cost = q * r, fee = cost * Desk.FEE; sum.replaceChildren();
     const line = (x, y, k) => sum.append(el('span', '', x), el('b', k || '', y));
     if (buy) { line('قيمة الأسهم', f(cost)); line('العمولة', f(fee)); line('الإجمالي', f(cost + fee) + ' ريال'); const paid = cost + fee, at = m => q * r * m * (1 - Desk.FEE) - paid;
-      if (tr) line('إذا وصل ' + f(r * 1.03) + ' ثم رجع إلى ' + f(r * 1.02), sg(at(1.02)) + ' ريال', cls(at(1.02))); else if (pct(ti)) line('إذا وصل الهدف ' + f(r * (1 + pct(ti))), sg(at(1 + pct(ti))) + ' ريال', 'pos'); if (pct(si)) line('إذا وصل الوقف ' + f(r * (1 - pct(si))), sg(at(1 - pct(si))) + ' ريال', 'neg'); line('النقد المتاح', f(Desk.free(st)));
+      if (tr) line('إذا وصل ' + f(r * 1.03) + ' ثم رجع إلى ' + f(r * 1.02), sg(at(1.02)) + ' ريال', cls(at(1.02))); else if (pct(ti)) line('إذا وصل الهدف ' + f(r * (1 + pct(ti))), sg(at(1 + pct(ti))) + ' ريال', 'pos'); if (pct(si)) line('إذا وصل الوقف ' + f(r * (1 - pct(si))), sg(at(1 - pct(si))) + ' ريال', 'neg'); line('النقد المتاح', f(avail()));
     } else { const net = cost - fee, w = net - q * p.avg * (1 + Desk.FEE); line('يصلك بعد العمولة', f(net) + ' ريال'); line(w >= 0 ? 'ربح الصفقة' : 'خسارة الصفقة', sg(w) + ' ريال', cls(w)); }
   }
   a.noValidate = true; a.oninput = upd;
   a.onsubmit = e => { e.preventDefault(); const real = now(), t = buy ? effective(real) : real, o = { sent: real, code: c, side, q: Number(qi.value), ref: z, limit: kind === 'lim' ? Number(li.value) : null, src: src || 'me' };
-    if (buy) Object.assign(o, way === 'trail' ? { tp: null, sl: pct(si), hold, tr: true } : { tp: pct(ti), sl: pct(si), hold }, bi && bi.checked && !o.limit ? { min: band[0], max: band[1] } : {}); const m = Desk.place(st, o, t); if (m) { err.textContent = m; return; } save(); close(); go('port'); toast('وصل الأمر. ' + (o.limit ? 'ينفذ إذا وصل السعر إلى حدك خلال جلسة واحدة.' : when(t))); };
+    if (buy) Object.assign(o, way === 'trail' ? { tp: null, sl: pct(si), hold, tr: true } : { tp: pct(ti), sl: pct(si), hold }, bi && bi.checked && !o.limit ? { min: band[0], max: band[1] } : {}); const m = buy && o.q * (o.limit || z) * (1 + Desk.FEE) > avail() + .005 ? 'الرصيد المتاح لا يكفي.' : Desk.place(st, o, t); if (m) { err.textContent = m; return; } save(); close(); go('port'); toast('وصل الأمر. ' + (o.limit ? 'ينفذ إذا وصل السعر إلى حدك خلال جلسة واحدة.' : when(t))); };
   upd(); show(a);
 }
 function edit(c) {
@@ -842,12 +845,13 @@ function results() {
 function draw() {
   $('exitbox').hidden = tab !== 'port'; $('exitsay').textContent = waySay(way) + ' يسري اختيارك على المشتريات الجديدة فقط.'; document.querySelectorAll('#exit button').forEach(b => b.setAttribute('aria-pressed', b.dataset.x === way));
   strongView(); const sg0 = signal(), hot = tab === 'port' && sg0 && sg0.g && !sg0.late && !st.pos[sg0.c]; $('sigbox').hidden = !hot; if (hot) $('sigsay').textContent = name(sg0.c) + '، الساعة ' + iso(sg0.at) + '. لا تدخل قبل فحص السعر.';
-  const q = equity(), all = q - st.start, prev = [...st.eq].filter(x => x[0] < (lastDay() ? lastDay().day : '9')).pop(), t = now(), day = lastDay() && lastDay().day >= st.created.slice(0, 10) ? q - (prev ? prev[1] : st.start) : 0;
-  $('tot').textContent = f(q); $('all').textContent = sg(all) + ' ريال (' + pc(all / st.start) + ')'; $('all').className = 'n ' + (all > .005 ? 'g' : all < -.005 ? 'l' : '');
-  // القسمان معًا، حتى لا تبدو خسارة أحدهما كأنها اختفت عند فتح الآخر
+  // رقم واحد لكل القسمين، حتى لا تبدو خسارة أحدهما كأنها اختفت عند فتح الآخر
+  const t = now(), L = lastDay(), B = Object.values(book), base = book.close.start, all = B.reduce((a, s) => a + equity(s) - s.start, 0), q = base + all, held = B.reduce((a, s) => a + equity(s) - s.cash, 0);
+  const day = B.reduce((a, s) => { if (!L || L.day < s.created.slice(0, 10)) return a; const p = s.eq.filter(x => x[0] < L.day).pop(); return a + equity(s) - (p ? p[1] : s.start); }, 0);
+  $('tot').textContent = f(q); $('all').textContent = sg(all) + ' ريال (' + pc(all / base) + ')'; $('all').className = 'n ' + (all > .005 ? 'g' : all < -.005 ? 'l' : '');
   const gain = k => equity(book[k]) - book[k].start, put = (i, x) => { $(i).textContent = sg(x) + ' ريال'; $(i).className = 'n ' + (x > .5 ? 'g' : x < -.5 ? 'l' : ''); };
-  $('which').textContent = 'محفظة «' + SEC[sec].n + '» بالريال الوهمي'; put('bclose', gain('close')); put('blive', gain('live')); put('bsum', gain('close') + gain('live'));
-  $('cash').textContent = f(Desk.free(st), 0); $('val').textContent = f(q - st.cash, 0); $('day').textContent = sg(day); $('day').className = 'n ' + (day > .005 ? 'g' : day < -.005 ? 'l' : '');
+  $('which').textContent = 'رصيدك الوهمي الآن بعد الربح والخسارة'; put('bclose', gain('close')); put('blive', gain('live')); put('bsum', all); $('orig').textContent = 'المبلغ الأصلي ' + f(base, 0); $('other').hidden = !!link || tab !== 'port';
+  $('cash').textContent = f(avail(), 0); $('val').textContent = f(held, 0); $('day').textContent = sg(day); $('day').className = 'n ' + (day > .005 ? 'g' : day < -.005 ? 'l' : '');
   $('st').className = 'st' + (open(t) ? ' on' : ''); $('sttx').textContent = failed ? 'تعذر جلب الأسعار، نعرض آخر إغلاق' : (open(t) ? 'الجلسة مفتوحة' : 'السوق مغلق') + (lastDay() && lastDay().final && !open(t) ? ' · إغلاق ' + short(lastDay().day) : px.asof ? ' · أسعار ' + short(px.asof.replace(' ', 'T')) : '');
   $('nosave').hidden = saved; $('say').textContent = SEC[sec].say; document.querySelectorAll('#sec button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === sec));
   document.querySelectorAll('.view').forEach(v => { v.hidden = v.id !== 'v-' + tab; }); document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === tab));
@@ -950,6 +954,8 @@ async function renew() {
   } catch (e) { }
 }
 setInterval(() => { if (!document.hidden) { load(); renew(); } }, 60000);
+// صفحة أخرى مفتوحة في المتصفح نفسه غيّرت المحفظة: نأخذ نسختها حتى لا نمسح أمرها
+addEventListener('storage', e => { for (const k in SEC) if (e.key === SEC[k].key && e.newValue) { try { const s = JSON.parse(e.newValue); if (s.v === 1) { book[k] = s; st = book[sec]; draw(); } } catch (x) { } } });
 setInterval(() => { if (!document.hidden && px.asof) sync(); }, 2000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { load(); renew(); } });
 }

@@ -59,6 +59,8 @@ async function fetchBox() {
     return true;
   } catch (e) { return false; }
 }
+// رصيد واحد للقسمين: خسارة أحدهما تُخصم من النقد المتاح في الآخر
+const avail = () => Math.max(0, Math.min(Desk.free(st), book.close.start + Object.values(book).reduce((a, s) => a + Desk.free(s) - s.start, 0)));
 const lastDay = () => cache[px.days[px.days.length - 1]];
 function quote(c) {
   const s = S[c], d = lastDay(), b = d && d.s[c];
@@ -213,7 +215,7 @@ function ticket(c, side, src) {
   a.append(head((buy ? 'شراء ' : 'بيع ') + name(c), 'آخر سعر ' + f(z) + ' ريال، متأخر نحو 15 دقيقة'));
   const seg = el('div', 'seg'); const kb = [['mkt', 'بسعر السوق'], ['lim', 'بسعر أحدده']].map(([k, x]) => { const b = btn('', x, () => { kind = k; upd(); }); seg.append(b); return [k, b]; }); a.append(seg);
   const [lw, li] = field('السعر الذي تقبله', 'lim', z.toFixed(2)); a.append(lw);
-  const max = () => buy ? Math.floor(Desk.free(st) / ((kind === 'lim' && +li.value || z) * (1 + Desk.FEE))) : p.q - Desk.selling(st, c);
+  const max = () => buy ? Math.floor(avail() / ((kind === 'lim' && +li.value || z) * (1 + Desk.FEE))) : p.q - Desk.selling(st, c);
   const qw = el('div', 'f'), ql = el('label', '', 'عدد الأسهم'), row = el('div', 'qty'), qi = el('input', 'in'); ql.htmlFor = qi.id = 'qty'; qi.type = 'number'; qi.inputMode = 'numeric'; qi.min = 1; qi.step = 1; qi.value = buy ? Math.max(1, Math.floor(max() * .1)) : max();
   const stp = (x, n) => { const b = btn('b', x, () => { qi.value = Math.max(1, (parseInt(qi.value) || 0) + n * Math.max(1, Math.round(max() / 100))); upd(); }); b.setAttribute('aria-label', n > 0 ? 'زد العدد' : 'أنقص العدد'); return b; };
   row.append(stp('+', 1), qi, stp('−', -1)); qw.append(ql, row); a.append(qw);
@@ -231,12 +233,12 @@ function ticket(c, side, src) {
     const q = parseInt(qi.value) || 0, r = kind === 'lim' && +li.value || z, cost = q * r, fee = cost * Desk.FEE; sum.replaceChildren();
     const line = (x, y, k) => sum.append(el('span', '', x), el('b', k || '', y));
     if (buy) { line('قيمة الأسهم', f(cost)); line('العمولة', f(fee)); line('الإجمالي', f(cost + fee) + ' ريال'); const paid = cost + fee, at = m => q * r * m * (1 - Desk.FEE) - paid;
-      if (tr) line('إذا وصل ' + f(r * 1.03) + ' ثم رجع إلى ' + f(r * 1.02), sg(at(1.02)) + ' ريال', cls(at(1.02))); else if (pct(ti)) line('إذا وصل الهدف ' + f(r * (1 + pct(ti))), sg(at(1 + pct(ti))) + ' ريال', 'pos'); if (pct(si)) line('إذا وصل الوقف ' + f(r * (1 - pct(si))), sg(at(1 - pct(si))) + ' ريال', 'neg'); line('النقد المتاح', f(Desk.free(st)));
+      if (tr) line('إذا وصل ' + f(r * 1.03) + ' ثم رجع إلى ' + f(r * 1.02), sg(at(1.02)) + ' ريال', cls(at(1.02))); else if (pct(ti)) line('إذا وصل الهدف ' + f(r * (1 + pct(ti))), sg(at(1 + pct(ti))) + ' ريال', 'pos'); if (pct(si)) line('إذا وصل الوقف ' + f(r * (1 - pct(si))), sg(at(1 - pct(si))) + ' ريال', 'neg'); line('النقد المتاح', f(avail()));
     } else { const net = cost - fee, w = net - q * p.avg * (1 + Desk.FEE); line('يصلك بعد العمولة', f(net) + ' ريال'); line(w >= 0 ? 'ربح الصفقة' : 'خسارة الصفقة', sg(w) + ' ريال', cls(w)); }
   }
   a.noValidate = true; a.oninput = upd;
   a.onsubmit = e => { e.preventDefault(); const real = now(), t = buy ? effective(real) : real, o = { sent: real, code: c, side, q: Number(qi.value), ref: z, limit: kind === 'lim' ? Number(li.value) : null, src: src || 'me' };
-    if (buy) Object.assign(o, way === 'trail' ? { tp: null, sl: pct(si), hold, tr: true } : { tp: pct(ti), sl: pct(si), hold }, bi && bi.checked && !o.limit ? { min: band[0], max: band[1] } : {}); const m = Desk.place(st, o, t); if (m) { err.textContent = m; return; } save(); close(); go('port'); toast('وصل الأمر. ' + (o.limit ? 'ينفذ إذا وصل السعر إلى حدك خلال جلسة واحدة.' : when(t))); };
+    if (buy) Object.assign(o, way === 'trail' ? { tp: null, sl: pct(si), hold, tr: true } : { tp: pct(ti), sl: pct(si), hold }, bi && bi.checked && !o.limit ? { min: band[0], max: band[1] } : {}); const m = buy && o.q * (o.limit || z) * (1 + Desk.FEE) > avail() + .005 ? 'الرصيد المتاح لا يكفي.' : Desk.place(st, o, t); if (m) { err.textContent = m; return; } save(); close(); go('port'); toast('وصل الأمر. ' + (o.limit ? 'ينفذ إذا وصل السعر إلى حدك خلال جلسة واحدة.' : when(t))); };
   upd(); show(a);
 }
 function edit(c) {
@@ -292,12 +294,13 @@ function results() {
 function draw() {
   $('exitbox').hidden = tab !== 'port'; $('exitsay').textContent = waySay(way) + ' يسري اختيارك على المشتريات الجديدة فقط.'; document.querySelectorAll('#exit button').forEach(b => b.setAttribute('aria-pressed', b.dataset.x === way));
   strongView(); const sg0 = signal(), hot = tab === 'port' && sg0 && sg0.g && !sg0.late && !st.pos[sg0.c]; $('sigbox').hidden = !hot; if (hot) $('sigsay').textContent = name(sg0.c) + '، الساعة ' + iso(sg0.at) + '. لا تدخل قبل فحص السعر.';
-  const q = equity(), all = q - st.start, prev = [...st.eq].filter(x => x[0] < (lastDay() ? lastDay().day : '9')).pop(), t = now(), day = lastDay() && lastDay().day >= st.created.slice(0, 10) ? q - (prev ? prev[1] : st.start) : 0;
-  $('tot').textContent = f(q); $('all').textContent = sg(all) + ' ريال (' + pc(all / st.start) + ')'; $('all').className = 'n ' + (all > .005 ? 'g' : all < -.005 ? 'l' : '');
-  // القسمان معًا، حتى لا تبدو خسارة أحدهما كأنها اختفت عند فتح الآخر
+  // رقم واحد لكل القسمين، حتى لا تبدو خسارة أحدهما كأنها اختفت عند فتح الآخر
+  const t = now(), L = lastDay(), B = Object.values(book), base = book.close.start, all = B.reduce((a, s) => a + equity(s) - s.start, 0), q = base + all, held = B.reduce((a, s) => a + equity(s) - s.cash, 0);
+  const day = B.reduce((a, s) => { if (!L || L.day < s.created.slice(0, 10)) return a; const p = s.eq.filter(x => x[0] < L.day).pop(); return a + equity(s) - (p ? p[1] : s.start); }, 0);
+  $('tot').textContent = f(q); $('all').textContent = sg(all) + ' ريال (' + pc(all / base) + ')'; $('all').className = 'n ' + (all > .005 ? 'g' : all < -.005 ? 'l' : '');
   const gain = k => equity(book[k]) - book[k].start, put = (i, x) => { $(i).textContent = sg(x) + ' ريال'; $(i).className = 'n ' + (x > .5 ? 'g' : x < -.5 ? 'l' : ''); };
-  $('which').textContent = 'محفظة «' + SEC[sec].n + '» بالريال الوهمي'; put('bclose', gain('close')); put('blive', gain('live')); put('bsum', gain('close') + gain('live'));
-  $('cash').textContent = f(Desk.free(st), 0); $('val').textContent = f(q - st.cash, 0); $('day').textContent = sg(day); $('day').className = 'n ' + (day > .005 ? 'g' : day < -.005 ? 'l' : '');
+  $('which').textContent = 'رصيدك الوهمي الآن بعد الربح والخسارة'; put('bclose', gain('close')); put('blive', gain('live')); put('bsum', all); $('orig').textContent = 'المبلغ الأصلي ' + f(base, 0); $('other').hidden = !!link || tab !== 'port';
+  $('cash').textContent = f(avail(), 0); $('val').textContent = f(held, 0); $('day').textContent = sg(day); $('day').className = 'n ' + (day > .005 ? 'g' : day < -.005 ? 'l' : '');
   $('st').className = 'st' + (open(t) ? ' on' : ''); $('sttx').textContent = failed ? 'تعذر جلب الأسعار، نعرض آخر إغلاق' : (open(t) ? 'الجلسة مفتوحة' : 'السوق مغلق') + (lastDay() && lastDay().final && !open(t) ? ' · إغلاق ' + short(lastDay().day) : px.asof ? ' · أسعار ' + short(px.asof.replace(' ', 'T')) : '');
   $('nosave').hidden = saved; $('say').textContent = SEC[sec].say; document.querySelectorAll('#sec button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === sec));
   document.querySelectorAll('.view').forEach(v => { v.hidden = v.id !== 'v-' + tab; }); document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === tab));
@@ -400,6 +403,8 @@ async function renew() {
   } catch (e) { }
 }
 setInterval(() => { if (!document.hidden) { load(); renew(); } }, 60000);
+// صفحة أخرى مفتوحة في المتصفح نفسه غيّرت المحفظة: نأخذ نسختها حتى لا نمسح أمرها
+addEventListener('storage', e => { for (const k in SEC) if (e.key === SEC[k].key && e.newValue) { try { const s = JSON.parse(e.newValue); if (s.v === 1) { book[k] = s; st = book[sec]; draw(); } } catch (x) { } } });
 setInterval(() => { if (!document.hidden && px.asof) sync(); }, 2000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { load(); renew(); } });
 }
