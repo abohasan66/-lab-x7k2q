@@ -226,14 +226,14 @@ def test_paper_platform_engine():
 
 def test_advice_exit_rule():
     from desk.engine import advice
-    days = pd.date_range("2026-01-04", periods=4)
+    days = pd.date_range("2026-01-04", periods=6)
 
     def bars(rows):
         return pd.DataFrame(rows, columns=["Open", "High", "Low", "Close"], index=days[:len(rows)])
     flat = (10, 10.1, 9.9, 10)
-    assert advice.finish(10, bars([flat]), 0)["status"] == "open"
-    done = advice.finish(10, bars([flat, flat, (10, 10.1, 9.9, 10.05)]), 0.005)
-    assert (done["why"], done["exit_day"]) == ("time", "2026-01-06") and done["ret"] == pytest.approx(0.0)
+    assert advice.finish(10, bars([flat] * 5), 0)["status"] == "open"
+    done = advice.finish(10, bars([flat] * 5 + [(10, 10.1, 9.9, 10.05)]), 0.005)      # خمس جلسات بعد يوم الشراء
+    assert (done["why"], done["exit_day"]) == ("time", "2026-01-09") and done["ret"] == pytest.approx(0.0)
     assert advice.finish(10, bars([flat, (10, 10.4, 9.6, 10)]), 0)["exit"] == pytest.approx(9.7)      # الحدان معًا: الوقف
     assert advice.finish(10, bars([flat, (10.6, 10.7, 10.5, 10.6)]), 0)["exit"] == pytest.approx(10.6)
 
