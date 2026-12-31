@@ -149,27 +149,60 @@
       s.box.push(x.id); n++;
       const say = m => s.note.push({ t: x.at, code: x.code, m });
       if (!known(x.code)) { say('لم يُسجل أمر المحادثة: السهم غير موجود في المنصة.'); continue; }
-      const base = { code: x.code, side: x.side, ref: x.ref, limit: null, src: 'chat', sent: x.at };
+      const from = x.src === 'auto' ? 'المستشار' : 'المحادثة', base = { code: x.code, side: x.side, ref: x.ref, limit: null, src: x.src || 'chat', sent: x.at };
       if (x.side === 'sell') {
         const wait = s.ord.some(o => o.side === 'buy' && o.code === x.code), p = s.pos[x.code];
         if (!p && !wait) { say('لم يُسجل أمر البيع من المحادثة: لا تملك السهم.'); continue; }
         // قد يصل الشراء والبيع معًا إذا بقيت المنصة مغلقة، فيُباع ما اشتراه الأمر السابق
         s.ord.push({ ...base, q: x.q || (wait ? 1e9 : Math.max(1, p.q - selling(s, x.code))), id: s.seq++, at: x.at }); continue;
       }
-      if (s.pos[x.code] || s.ord.some(y => y.code === x.code)) { say('لم يُسجل شراء المحادثة: لديك هذا السهم أو أمر عليه.'); continue; }   // لا نغيّر وقف صفقة قائمة
+      if (s.pos[x.code] || s.ord.some(y => y.code === x.code)) { say('لم يُسجل شراء ' + from + ': لديك هذا السهم أو أمر عليه.'); continue; }   // لا نغيّر وقف صفقة قائمة
       const q = x.q || Math.floor(Math.min(free(s), (s.cash + Object.values(s.pos).reduce((a, p) => a + p.q * p.last, 0)) * (x.pct || .1)) / (x.ref * (1 + FEE)));
       const e = place(s, { ...base, q, sl: .03, tp: way === 'trail' ? null : .03, hold: 2, ...(way === 'trail' ? { tr: true } : {}), ...(x.min ? { min: x.min, max: x.max } : {}) }, x.at);
-      if (e) say('لم يُسجل أمر المحادثة: ' + e);
+      if (e) say('لم يُسجل أمر ' + from + ': ' + e);
       else if (x.sec !== sec) late(s, s.ord.pop(), days);
     }
     s.box = s.box.slice(-200);
     return n;
+  }
+  // توصيات المستشار تُنفذ من رصيد صاحب المشروع نفسه، 10% لكل صفقة. book: { close, live }
+  const total = book => book.close.start + Object.values(book).reduce((a, s) => a + equity(s) - s.start, 0);
+  const spare = (book, s) => Math.max(0, Math.min(free(s), book.close.start + Object.values(book).reduce((a, x) => a + free(x) - x.start, 0)));
+  const AUTO_CLOSE = '2026-12-31', AUTO_LIVE = '2027-01-03';     // أول توصية من كل نوع. ما قبلها لا يُضاف بأثر رجعي
+  // rows: سجل التوصيات. now: الإشارة اللحظية التي ظهرت أثناء الجلسة، قبل أن يسجلها تقرير المساء بالرقم نفسه
+  function autoOrders(rows, now, low, high) {
+    const L = rows.filter(r => r.ref > 0 && r.day >= (r.kind === 'next' ? AUTO_CLOSE : AUTO_LIVE)).map(r => r.kind === 'next'
+      ? { id: 'auto-next-' + r.day, sec: 'back-close', code: r.code, at: r.day + 'T20:30:00', ref: r.ref, min: r2(r.ref * (1 + low)), max: r2(r.ref * (1 + high)) }
+      : { id: 'auto-live-' + r.day, sec: 'back-live', code: r.code, at: r.day + 'T' + r.time + ':00', ref: r.ref });
+    if (now && now.day >= AUTO_LIVE && !L.some(x => x.id === 'auto-live-' + now.day)) L.push({ id: 'auto-live-' + now.day, sec: 'back-live', code: now.code, at: now.day + 'T' + now.time + ':00', ref: now.ref });
+    return L.map(x => ({ ...x, side: 'buy', src: 'auto' })).sort((a, b) => a.at < b.at ? -1 : 1);
+  }
+  const waiting = (book, list) => list.filter(x => { const s = book[x.sec.slice(5)]; return !(s.box || []).includes(x.id) && x.at >= s.created; });
+  function auto(book, list, way, known, days) {
+    let n = 0;
+    for (const x of waiting(book, list)) { const k = x.sec.slice(5), s = book[k]; n += inbox(s, k, [{ ...x, q: Math.max(1, Math.floor(Math.min(total(book) * .1, spare(book, s)) / (x.ref * (1 + FEE)))) }], way, known, days); }
+    return n;
+  }
+
+  // سبب الربح أو الخسارة مما تقوله الأسعار فقط. tasi: [[اليوم، الإغلاق]]
+  function reason(x, tasi) {
+    const a = x.from.slice(0, 10), b = x.to.slice(0, 10), m = (Date.parse(x.to) - Date.parse(x.from)) / 6e4, move = (x.sell / x.buy - 1) * 100, p = v => (Math.round(Math.abs(v) * 10) / 10) + '%';
+    const t = a !== b ? 'بعد يوم الشراء' : m < 10 ? 'خلال دقائق' : m < 60 ? 'خلال ' + Math.round(m) + ' دقيقة' : m < 90 ? 'خلال نحو ساعة' : m < 150 ? 'خلال نحو ساعتين' : 'خلال نحو ' + Math.round(m / 60) + (m < 630 ? ' ساعات' : ' ساعة');
+    const i = tasi.findIndex(d => d[0] === b), g = i > 0 ? (tasi[i][1] / tasi[i - 1][1] - 1) * 100 : null, up = move > 0;
+    let s = x.why === 'جني الربح' ? 'صعد السهم ' + p(move) + ' ' + t + '، فوصل إلى هدف الربح.'
+      : x.why === 'وقف الخسارة' ? (move < -3.4 ? 'هبط السهم فجأة ' + p(move) + ' وتجاوز الوقف ' + t + '.' : 'نزل السهم ' + p(move) + ' ' + t + '، فباع الوقف لمنع خسارة أكبر.')
+      : x.why === 'الوقف المتحرك' ? 'صعد السهم ثم رجع إلى مستوى البيع، فخرجنا ' + (up ? 'بربح ' : 'بخسارة ') + p(move) + '.'
+      : x.why === 'انتهت المدة' ? 'لم يصل السهم إلى الهدف ولا الوقف في المدة، فبيع بعد ' + (up ? 'صعود ' : 'نزول ') + p(move) + '.'
+      : 'بيع بأمر منك بعد ' + (up ? 'صعود ' : 'نزول ') + p(move) + '.';
+    if (up && x.pnl <= 0) s += ' أكلت العمولة هذا الربح الصغير.';
+    if (g != null) s += ' السوق ذلك اليوم ' + (Math.abs(g) < .1 ? 'شبه ثابت' : g > 0 ? 'ارتفع ' + p(g) : 'نزل ' + p(g)) + (x.pnl <= 0 && g > -.3 ? '، فالنزول من السهم نفسه.' : x.pnl > 0 && g < .3 ? '، فالصعود من السهم نفسه.' : '.');
+    return s;
   }
   // أمر بيع لم يعد له سهم ولا شراء منتظر
   const tidy = s => { s.ord = s.ord.filter(o => o.side !== 'sell' || s.pos[o.code] || s.ord.some(b => b.side === 'buy' && b.code === o.code)); };
 
   const score = h => ({ n: h.length, win: h.filter(x => x.pnl > 0).length, pnl: h.reduce((a, x) => a + x.pnl, 0), mean: h.length ? h.reduce((a, x) => a + x.ret, 0) / h.length : null });
 
-  const api = { FEE, fresh, place, cancel, run, equity, levels, locked, free, selling, score, stamp, check, inbox, tidy };
+  const api = { FEE, fresh, place, cancel, run, equity, levels, locked, free, selling, score, stamp, check, inbox, tidy, total, spare, autoOrders, waiting, auto, reason };
   if (typeof module !== 'undefined') module.exports = api; else root.Desk = api;
 })(this);

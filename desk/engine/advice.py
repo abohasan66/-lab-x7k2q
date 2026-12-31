@@ -172,7 +172,9 @@ def run():
         if d is None or (r["kind"] == "live" and five is None):
             continue
         res = result_next(d, r["day"], cost) if r["kind"] == "next" else result_live(five, r["day"], r["time"], cost)
-        res = {**r, "methods": r["methods"].split(), **res}
+        # سعر يُحسب منه عدد الأسهم والنطاق حين يُشترى من رصيد صاحب المشروع
+        ref = float(d.Close.loc[r["day"]]) if r["kind"] == "next" else res.get("entry")
+        res = {**r, "methods": r["methods"].split(), "ref": ref, **res}
         if res["status"] in ("open", "closed") and five is not None:
             res["trail"] = trailing(five, res, cost)
         rows.append(res)

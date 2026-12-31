@@ -110,3 +110,17 @@ t('أمر ضاع قبل وصوله: يُحسب من وقته كأنه وصل، �
   }
   const s = D.fresh(100000, '2026-12-26T08:00:00'); a.equal(D.inbox(s, 'live', [x], 'fixed', X), 0);
 });
+
+t('توصيات المستشار من الرصيد: مرة واحدة، 10% من المجموع، والإلغاء يبقى إلغاءً، والفتح المتأخر يعطي النتيجة نفسها', () => {
+  const X = () => true, rows = [{ kind: 'next', day: '2026-12-30', code: 'O', ref: 10 }, { kind: 'next', day: '2026-12-31', code: 'X', ref: 10 }, { kind: 'live', day: '2027-01-03', code: 'Y', time: '11:15', ref: 20 }];
+  const L = D.autoOrders(rows, { day: '2027-01-03', code: 'Z', time: '11:20', ref: 5 }, -.03, .01); a.deepEqual(L.map(x => x.code), ['X', 'Y']);
+  const fr = day('2026-12-31', [[0, 10, 10, 10, 10]]), su = { day: '2027-01-03', final: true, s: { X: [[0, 10, 10, 10, 10], [5, 10, 10.4, 10, 10.4]], Y: [[15, 20, 20, 20, 20], [16, 19, 19, 19, 19]] } };
+  const mk = () => ({ close: D.fresh(100000, '2026-12-25T00:00:00'), live: { ...D.fresh(100000, '2026-12-25T00:00:00'), cash: 90000 } }), go = (b, l, ds) => { const n = D.auto(b, l, 'fixed', X, ds); for (const s of Object.values(b)) D.run(s, ds); return n; };
+  const b = mk(); a.equal(go(b, L.slice(0, 1), [fr]), 1); a.equal(b.close.ord[0].q, Math.floor(9000 / (10 * (1 + D.FEE)))); a.equal(b.close.ord[0].src, 'auto'); a.equal(b.close.ord[0].max, 10.1);
+  const c = JSON.parse(JSON.stringify(b)); go(b, L, [fr, su]); a.equal(go(b, L, [fr, su]), 0); a.equal(b.close.hist[0].why, 'جني الربح'); a.equal(b.live.hist[0].why, 'وقف الخسارة');
+  D.cancel(c.close, c.close.ord[0].id); go(c, L.slice(0, 1), [fr, su]); a.equal(c.close.hist.length, 0); a.deepEqual(c.close.pos, {});
+  const d = mk(); for (const s of Object.values(d)) D.run(s, [fr, su]); go(d, L, [fr, su]);          // فتح المنصة بعد إغلاق الأحد
+  a.deepEqual(d.close.hist.map(x => [x.code, x.buy, x.sell]), b.close.hist.map(x => [x.code, x.buy, x.sell])); a.equal(d.live.hist.length, 1);
+  a.match(D.reason(b.close.hist[0], [['2026-12-31', 100], ['2027-01-03', 99]]), /هدف الربح.*نزل 1%، فالصعود من السهم نفسه/);
+  a.match(D.reason(b.live.hist[0], []), /تجاوز الوقف/);
+});
