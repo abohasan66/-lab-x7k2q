@@ -1,5 +1,5 @@
 {
- "day": "2026-12-30",
+ "day": "2026-12-31",
  "rows": [
   {
    "kind": "next",
@@ -180,7 +180,21 @@
     "site:weinstein",
     "site:rs"
    ],
-   "status": "pending"
+   "entry": 15.020000457763672,
+   "entry_day": "2026-12-31",
+   "stop": 14.56940044403076,
+   "target": 15.470600471496583,
+   "status": "closed",
+   "exit": 15.470600471496583,
+   "exit_day": "2026-12-31",
+   "why": "target",
+   "ret": 0.024440000000000028,
+   "trail": {
+    "status": "closed",
+    "price": 15.320400466918946,
+    "day": "2026-12-31",
+    "ret": 0.014440000000000019
+   }
   },
   {
    "kind": "live",
@@ -196,67 +210,123 @@
    "entry_day": "2026-12-30",
    "stop": 34.1246,
    "target": 36.2354,
-   "status": "open",
-   "last": 35.72,
-   "held": 0,
+   "status": "closed",
+   "exit": 36.2354,
+   "exit_day": "2026-12-31",
+   "why": "target",
+   "ret": 0.024440000000000028,
    "trail": {
-    "status": "open",
-    "price": 35.72,
-    "day": "2026-12-30",
-    "ret": 0.015349630471859
+    "status": "closed",
+    "price": 35.8836,
+    "day": "2026-12-31",
+    "ret": 0.014440000000000019
+   }
+  },
+  {
+   "kind": "next",
+   "day": "2026-12-31",
+   "code": "6060",
+   "time": "",
+   "methods": [
+    "site:breakout",
+    "site:cross",
+    "site:turtle",
+    "site:rs"
+   ],
+   "status": "pending"
+  },
+  {
+   "kind": "live",
+   "day": "2026-12-31",
+   "code": "6040",
+   "time": "11:15",
+   "methods": [
+    "orb",
+    "vwaptrend",
+    "vwappull",
+    "volbreak",
+    "lwvb"
+   ],
+   "entry": 33.26,
+   "entry_day": "2026-12-31",
+   "stop": 32.2622,
+   "target": 34.257799999999996,
+   "status": "closed",
+   "exit": 34.257799999999996,
+   "exit_day": "2026-12-31",
+   "why": "target",
+   "ret": 0.024440000000000028,
+   "trail": {
+    "status": "closed",
+    "price": 33.92,
+    "day": "2026-12-31",
+    "ret": 0.0142836560432953
    }
   }
  ],
  "signals": {
-  "4061": [
+  "6060": [
    "site:breakout",
-   "site:obv",
+   "site:cross",
    "site:turtle",
-   "site:weinstein",
    "site:rs"
   ],
-  "8010": [
+  "2222": [
    "site:pullback",
    "site:crs_hr",
    "site:pullrs"
   ],
-  "8210": [
-   "site:pullback",
-   "site:pullrs"
+  "4061": [
+   "site:breakout",
+   "site:weinstein",
+   "site:rs"
+  ],
+  "8260": [
+   "site:rsi2",
+   "desk:dip_s3"
+  ],
+  "4144": [
+   "desk:reversion_s3"
   ],
   "4030": [
-   "site:pullrs"
+   "site:macd"
   ],
-  "1325": [
+  "4250": [
+   "site:elder"
+  ],
+  "7020": [
    "site:elder"
   ],
   "4130": [
    "site:holygrail"
   ],
-  "4003": [
-   "site:elder"
-  ],
-  "4300": [
-   "site:elder"
-  ],
-  "7030": [
-   "site:cross"
+  "8010": [
+   "site:macd"
   ],
   "8150": [
    "site:holygrail"
   ],
-  "3007": [
-   "site:fastcross"
+  "6018": [
+   "site:crs_exp"
+  ],
+  "3060": [
+   "desk:reversion_s3"
+  ],
+  "6040": [
+   "site:pullback"
+  ],
+  "4170": [
+   "site:obv"
   ],
   "4165": [
-   "site:elder"
+   "site:obv"
   ]
  },
  "past": {
   "next": {
-   "n": 941,
-   "win": 386,
-   "mean": -0.007732542320398688
+   "n": 944,
+   "win": 388,
+   "mean": -0.007701858607600868
   },
   "live": {
    "n": 67,
@@ -264,13 +334,13 @@
    "mean": -0.011072143444783982
   }
  },
- "past_from": "2022-03-30",
+ "past_from": "2022-03-31",
  "live_from": "2026-09-17",
  "cost": 0.00556,
  "score": {
-  "n": 5,
-  "win": 2,
-  "mean": -0.011560000000000006
+  "n": 8,
+  "win": 5,
+  "mean": 0.0019400000000000064
  },
  "cash": 100000,
  "size": 30000,
@@ -293,6 +363,10 @@
    [
     "2026-12-30",
     97866.4
+   ],
+   [
+    "2026-12-31",
+    98599.6
    ]
   ],
   "live": [
@@ -311,6 +385,10 @@
    [
     "2026-12-30",
     100761.51
+   ],
+   [
+    "2026-12-31",
+    101866.0
    ]
   ]
  },
