@@ -19,7 +19,7 @@ const SEC = { close: { key: 'paper_desk_v1', kind: 'next', n: 'على الإغل
 const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 let saved = true, sec = 'close'; try { if (sessionStorage.getItem('paper_desk_section') === 'live') sec = 'live'; } catch (e) { }   // نبدأ بتوصيات الإغلاق عند كل فتح جديد
 const book = {};
-for (const k in SEC) { try { book[k] = JSON.parse(get(SEC[k].key)); } catch (e) { } if (!book[k] || book[k].v !== 1) book[k] = Desk.fresh(k === 'live' ? book.close.start : 100000, now()); }
+for (const k in SEC) { try { book[k] = JSON.parse(get(SEC[k].key)); } catch (e) { } if (!book[k] || book[k].v !== 1) book[k] = Desk.fresh(k === 'live' ? book.close.start : 100000, now()); Desk.week(book[k]); }
 let st = book[sec];
 // طريقة البيع المختارة تسري على أوامر الشراء الجديدة فقط. كل صفقة تحتفظ بطريقتها
 const WAY = { fixed: '3% ثابتة', trail: 'وقف متحرك' };
@@ -244,9 +244,9 @@ function ticket(c, side, src) {
   const stp = (x, n) => { const b = btn('b', x, () => { qi.value = Math.max(1, (parseInt(qi.value) || 0) + n * Math.max(1, Math.round(max() / 100))); upd(); }); b.setAttribute('aria-label', n > 0 ? 'زد العدد' : 'أنقص العدد'); return b; };
   row.append(stp('+', 1), qi, stp('−', -1)); qw.append(ql, row); a.append(qw);
   const ch = el('div', 'chips'); (buy ? [.1, .25, .5, 1] : [.25, .5, 1]).forEach(x => ch.append(btn('', x === 1 ? 'الكل' : iso(x * 100 + '%') + (buy ? ' من النقد' : ''), () => { qi.value = Math.max(1, Math.floor(max() * x)); upd(); }))); a.append(ch);
-  let ti, si, tb, hold = 2, xb = [], xs;
+  let ti, si, tb, hold = Desk.WEEK, xb = [], xs;
   if (buy) { const g = el('div', 'seg'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'طريقة البيع'); xb = Object.keys(WAY).map(k => { const b = btn('', WAY[k], () => { setWay(k); upd(); }); g.append(b); return [k, b]; }); xs = el('p', 'muted'); a.append(el('label', '', 'طريقة البيع'), g, xs); }
-  if (buy) { const w = el('div', 'three'), [tw, t1] = field('بع عند ربح %', 'tp', 3), [sw, s1] = field('بع عند خسارة %', 'sl', 3), hw = el('div', 'f'), hl = el('label', '', 'مدة الصبر'), hs = el('select', 'in'); hl.htmlFor = hs.id = 'hold'; [['0', 'اليوم نفسه'], ['1', 'يوم'], ['2', 'يومان'], ['3', '3 أيام'], ['', 'مفتوحة']].forEach(([v, x]) => { const o = el('option', '', x); o.value = v; hs.append(o); }); hs.value = '2'; hs.onchange = () => { hold = hs.value ? +hs.value : null; }; hw.append(hl, hs); w.append(tw, sw, hw); a.append(w); ti = t1; si = s1; tb = tw; }
+  if (buy) { const w = el('div', 'three'), [tw, t1] = field('بع عند ربح %', 'tp', 3), [sw, s1] = field('بع عند خسارة %', 'sl', 3), hw = el('div', 'f'), hl = el('label', '', 'مدة الصبر'), hs = el('select', 'in'); hl.htmlFor = hs.id = 'hold'; [['0', 'اليوم نفسه'], ['1', 'يوم'], ['2', 'يومان'], ['3', '3 أيام'], ['5', 'أسبوع'], ['', 'مفتوحة']].forEach(([v, x]) => { const o = el('option', '', x); o.value = v; hs.append(o); }); hs.value = '5'; hs.onchange = () => { hold = hs.value ? +hs.value : null; }; hw.append(hl, hs); w.append(tw, sw, hw); a.append(w); ti = t1; si = s1; tb = tw; }
   let band = null, bi = null;
   if (buy && sec === 'close' && !open(now())) { band = range(c); const w = el('label', 'card ck'); bi = el('input'); bi.type = 'checkbox'; bi.checked = true; bi.id = 'band'; w.append(bi, el('span', '', 'ألغِ الشراء إذا افتتح السهم خارج النطاق من ' + f(band[0]) + ' إلى ' + f(band[1]))); a.append(w); }
   const sum = el('div', 'card sum'), err = el('p', 'err'); err.setAttribute('role', 'alert'); a.append(sum, el('p', 'muted', when(buy ? effective(now()) : now())), err);
@@ -414,7 +414,7 @@ linkView();
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText('desk2:' + btoa(unescape(encodeURIComponent(JSON.stringify(book))))); toast('نُسخت المحفظة. الصقها في الملاحظات لتستعيدها لاحقًا.'); } catch (e) { toast('المتصفح منع النسخ.'); } };
 $('paste').onclick = () => {
   const a = el('form'); a.append(head('استعد نسخة', 'الصق النص الذي نسخته. يحل محل محفظتك في هذا الجهاز.')); const i = el('textarea', 'in'); i.rows = 4; i.setAttribute('aria-label', 'نص النسخة'); const er = el('p', 'err'), b = el('button', 'b main', 'استعد'); b.style.width = '100%'; a.append(i, er, b);
-  a.onsubmit = e => { e.preventDefault(); try { const v = i.value.trim(), y = JSON.parse(decodeURIComponent(escape(atob(v.replace(/^desk[12]:/, ''))))), two = v.startsWith('desk2:') ? y : { [sec]: y }; for (const k in two) { const x = two[k]; if (!SEC[k] || x.v !== 1 || !(x.cash >= 0) || !x.pos || !Array.isArray(x.ord) || !Array.isArray(x.hist) || !Array.isArray(x.eq)) throw 0; } Object.assign(book, two); st = book[sec]; save(); close(); go('port'); load(); } catch (_) { er.textContent = 'النص غير صالح.'; } }; show(a);
+  a.onsubmit = e => { e.preventDefault(); try { const v = i.value.trim(), y = JSON.parse(decodeURIComponent(escape(atob(v.replace(/^desk[12]:/, ''))))), two = v.startsWith('desk2:') ? y : { [sec]: y }; for (const k in two) { const x = two[k]; if (!SEC[k] || x.v !== 1 || !(x.cash >= 0) || !x.pos || !Array.isArray(x.ord) || !Array.isArray(x.hist) || !Array.isArray(x.eq)) throw 0; } Object.values(two).forEach(Desk.week); Object.assign(book, two); st = book[sec]; save(); close(); go('port'); load(); } catch (_) { er.textContent = 'النص غير صالح.'; } }; show(a);
 };
 save(); draw(); load();
 document.querySelectorAll('#exit button').forEach(b => b.onclick = () => { setWay(b.dataset.x); draw(); });

@@ -124,3 +124,10 @@ t('توصيات المستشار من الرصيد: مرة واحدة، 10% من
   a.match(D.reason(b.close.hist[0], [['2026-12-31', 100], ['2027-01-03', 99]]), /هدف الربح.*نزل 1%، فالصعود من السهم نفسه/);
   a.match(D.reason(b.live.hist[0], []), /تجاوز الوقف/);
 });
+
+t('المدة أسبوع: اليومان القديمان يصيران خمس جلسات مرة واحدة', () => {
+  const s = D.fresh(5000, ''); delete s.wk;
+  s.ord = [{ code: 'X', side: 'buy', hold: 2 }, { code: 'Z', side: 'buy', hold: 0 }, { code: 'W', side: 'sell' }]; s.pos.Y = { hold: 2, held: 1 }; s.pos.V = { hold: null };
+  D.week(s); a.deepEqual([s.ord[0].hold, s.ord[1].hold, s.ord[2].hold, s.pos.Y.hold, s.pos.V.hold], [5, 0, undefined, 5, null]);
+  s.ord[0].hold = 2; D.week(s); a.equal(s.ord[0].hold, 2);
+});

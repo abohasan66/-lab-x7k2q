@@ -20,7 +20,7 @@ function live() {                                // الاختيار نفسه ف
 }
 const list = auto.on ? D.autoOrders(data.advice.rows, live(), data.advice.low, data.advice.high).filter(x => x.at >= (auto.since || '')) : [];
 const from = [...Object.values(book).map(s => s.cursor ? s.cursor.day : s.created.slice(0, 10)), ...D.waiting(book, list).map(x => x.at.slice(0, 10))].sort()[0], days = px.days.filter(d => d >= from).map(get);
-for (const k in book) D.inbox(book[k], k, orders, way, c => !!S[c], days);
+for (const k in book) D.week(book[k]), D.inbox(book[k], k, orders, way, c => !!S[c], days);
 D.auto(book, list, way, c => !!S[c], days);
 for (const s of Object.values(book)) { D.run(s, days); D.tidy(s); }
 const n = x => x.toFixed(2), out = [`الآن ${now} · أسعار ${px.asof} · آخر نسخة من جواله ${t.at} · الشراء التلقائي ${auto.on ? 'يعمل' : 'متوقف'} · الطريقة ${way}`, `الرصيد ${n(D.total(book))} من ${book.close.start}`];

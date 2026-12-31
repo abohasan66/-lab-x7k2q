@@ -53,7 +53,7 @@ def build():
     good = sum(r["pass"] for g in groups.values() for r in g["signals"].values())
     best = max(r["win"] for g in groups.values() for r in g["signals"].values() if r["n"] >= 100)
     need = round(study["breakeven"] * 100)
-    proof = f"""<h2>كم مرة نجح؟</h2><div class="card"><p>جرّبنا قاعدتك (بيع عند ربح 3% أو خسارة 3%، وصبر يومين) على إشارات الموقع والفريق في {study["tries"]} اختبارًا على أسعار سابقة. <b>{"لم تربح أي منها بعد العمولة." if not good else f"ربحت {good} منها."}</b></p>
+    proof = f"""<h2>كم مرة نجح؟</h2><div class="card"><p>جرّبنا قاعدتك (بيع عند ربح 3% أو خسارة 3%، وصبر أسبوع) على إشارات الموقع والفريق في {study["tries"]} اختبارًا على أسعار سابقة. <b>{"لم تربح أي منها بعد العمولة." if not good else f"ربحت {good} منها."}</b></p>
 <p>لتتعادل تحتاج أن تربح {need} صفقة من كل 100. أفضل إشارة ربحت {round(best * 100)}. لذلك نجرّب هنا بمال وهمي فقط.</p></div>"""
     payload = json.dumps({"stocks": stocks, "methods": methods, "advice": advice, "tasi": tasi(),
                           "minval": limits["min_avg_value"] / 1e6}, ensure_ascii=False).replace("<", "\\u003c")

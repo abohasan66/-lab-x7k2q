@@ -1,9 +1,9 @@
 // محرك التداول الوهمي. يعمل في متصفح المستخدم، ويعيد تشغيل شموع 5 دقائق منذ آخر زيارة بالترتيب.
 // الأمر ينفذ على أول شمعة تبدأ بعد لحظة إرساله، فلا يستفيد من تأخر الأسعار المعروضة.
 (function (root) {
-  const FEE = 0.00178, OPEN = 600, CLOSE_BAR = 62, r2 = x => Math.round(x * 100) / 100;
+  const FEE = 0.00178, OPEN = 600, CLOSE_BAR = 62, WEEK = 5, r2 = x => Math.round(x * 100) / 100;
 
-  const fresh = (cash, now) => ({ v: 1, start: cash, cash, created: now, cursor: null, seq: 1, pos: {}, ord: [], hist: [], eq: [], note: [] });
+  const fresh = (cash, now) => ({ v: 1, start: cash, cash, created: now, cursor: null, seq: 1, pos: {}, ord: [], hist: [], eq: [], note: [], wk: 1 });
 
   // الوقف المتحرك (p.tr): عند ربح 3% يصير البيع عند ربح 2%، وعند 4% يصير 3%، وهكذا. لا ينزل أبدًا ولا هدف ثابت معه
   const TRAIL_FROM = 3, TRAIL_GAP = 1;
@@ -158,13 +158,15 @@
       }
       if (s.pos[x.code] || s.ord.some(y => y.code === x.code)) { say('لم يُسجل شراء ' + from + ': لديك هذا السهم أو أمر عليه.'); continue; }   // لا نغيّر وقف صفقة قائمة
       const q = x.q || Math.floor(Math.min(free(s), (s.cash + Object.values(s.pos).reduce((a, p) => a + p.q * p.last, 0)) * (x.pct || .1)) / (x.ref * (1 + FEE)));
-      const e = place(s, { ...base, q, sl: .03, tp: way === 'trail' ? null : .03, hold: 2, ...(way === 'trail' ? { tr: true } : {}), ...(x.min ? { min: x.min, max: x.max } : {}) }, x.at);
+      const e = place(s, { ...base, q, sl: .03, tp: way === 'trail' ? null : .03, hold: WEEK, ...(way === 'trail' ? { tr: true } : {}), ...(x.min ? { min: x.min, max: x.max } : {}) }, x.at);
       if (e) say('لم يُسجل أمر ' + from + ': ' + e);
       else if (x.sec !== sec) late(s, s.ord.pop(), days);
     }
     s.box = s.box.slice(-200);
     return n;
   }
+  // بطلب صاحب المشروع (2027-01-01) صارت المدة أسبوع تداول بدل يومين. مرة واحدة لكل محفظة، فلا نغيّر مدة يختارها بعدها
+  function week(s) { if (s.wk) return; s.wk = 1; for (const x of [...s.ord, ...Object.values(s.pos)]) if (x.hold === 2) x.hold = WEEK; }
   // توصيات المستشار تُنفذ من رصيد صاحب المشروع نفسه، 10% لكل صفقة. book: { close, live }
   const total = book => book.close.start + Object.values(book).reduce((a, s) => a + equity(s) - s.start, 0);
   const spare = (book, s) => Math.max(0, Math.min(free(s), book.close.start + Object.values(book).reduce((a, x) => a + free(x) - x.start, 0)));
@@ -203,6 +205,6 @@
 
   const score = h => ({ n: h.length, win: h.filter(x => x.pnl > 0).length, pnl: h.reduce((a, x) => a + x.pnl, 0), mean: h.length ? h.reduce((a, x) => a + x.ret, 0) / h.length : null });
 
-  const api = { FEE, fresh, place, cancel, run, equity, levels, locked, free, selling, score, stamp, check, inbox, tidy, total, spare, autoOrders, waiting, auto, reason };
+  const api = { FEE, WEEK, week, fresh, place, cancel, run, equity, levels, locked, free, selling, score, stamp, check, inbox, tidy, total, spare, autoOrders, waiting, auto, reason };
   if (typeof module !== 'undefined') module.exports = api; else root.Desk = api;
 })(this);
