@@ -58,7 +58,7 @@ def build():
     payload = json.dumps({"stocks": stocks, "methods": methods, "advice": advice, "tasi": tasi(),
                           "minval": limits["min_avg_value"] / 1e6}, ensure_ascii=False).replace("<", "\\u003c")
     head = re.search(r"<head>.*?</head>", read_text(os.path.join(data.ROOT, "template.html")), re.S).group(0)
-    head = re.sub(r"<title>.*?</title>", "<title>التداول الوهمي | مختبر الأسهم</title>", head)
+    head = re.sub(r"<title>.*?</title>", "<title>المحفظة | تداول وهمي</title>", head)
     head = head.replace("</head>", f"<style>{read_text(os.path.join(WEB, 'trade.css'))}</style></head>")
     parts = {"HEAD": head, "PROOF": proof, "FEE": f"<bdi>{limits['fee_per_side']:.3%}</bdi>", "DATA": payload,
              "ACASH": f"{advice['cash']:,}", "ASIZE": f"{advice['size']:,}",
