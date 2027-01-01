@@ -131,3 +131,16 @@ t('المدة أسبوع: اليومان القديمان يصيران خمس ج
   D.week(s); a.deepEqual([s.ord[0].hold, s.ord[1].hold, s.ord[2].hold, s.pos.Y.hold, s.pos.V.hold], [5, 0, undefined, 5, null]);
   s.ord[0].hold = 2; D.week(s); a.equal(s.ord[0].hold, 2);
 });
+
+t('إلغاء من المحادثة: لا شراء ولو فُتحت المنصة بعد الافتتاح، ولا يمس ما نُفذ قبله', () => {
+  const X = () => true, x = { id: 'c1', sec: 'close', code: 'X', at: '2027-01-01T12:50:00', stop: 'auto-next-2026-12-31' };
+  const L = D.autoOrders([{ kind: 'next', day: '2026-12-31', code: 'X', ref: 10 }], null, -.03, .01), su = [day('2027-01-03', [[0, 10, 10, 10, 10], [1, 10, 10, 10, 10]])];
+  for (const first of [true, false]) {                       // الأمر وصل إلى جواله قبل الإلغاء، أو لم يصل
+    const b = { close: D.fresh(1e5, '2026-12-25T00:00:00'), live: D.fresh(1e5, '2026-12-25T00:00:00') };
+    if (first) { D.auto(b, L, 'fixed', X, []); a.equal(b.close.ord.length, 1); }
+    a.equal(D.revoke(b.live, 'live', [x], su), 0); a.equal(D.revoke(b.close, 'close', [x], su), 1); a.equal(D.revoke(b.close, 'close', [x], su), 0);
+    D.auto(b, L, 'fixed', X, su); for (const s of Object.values(b)) D.run(s, su);
+    a.deepEqual([b.close.pos, b.close.ord, b.close.cash], [{}, [], 1e5]);
+  }
+  const s = D.fresh(1e5, '2026-12-25T00:00:00'); D.place(s, buy({ hold: null }), '2026-12-31T20:30:00'); D.revoke(s, 'close', [{ ...x, at: '2027-01-03T11:00:00' }], su); a.equal(s.ord.length, 1);
+});

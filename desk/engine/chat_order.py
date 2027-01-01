@@ -3,6 +3,7 @@
     python -m desk.engine.chat_order check 8150 6.44 6.65        فحص صورة: السعر الآن وأعلى سعر اليوم
     python -m desk.engine.chat_order buy   8150 6.44 [--pct 10] [--sec live|close] [--min 6.3 --max 6.5]
     python -m desk.engine.chat_order sell  8150 6.44 [--sec live|close]
+    python -m desk.engine.chat_order cancel 6060 --sec close [--stop auto-next-2026-12-31]      إلغاء شراء منتظر
 
 وهمي فقط. وقت الأمر هو وقت كتابته، والمنصة تنفذه بسعر السوق بعده حين تُفتح، مرة واحدة.
 """
@@ -65,7 +66,7 @@ def git(*args):
     return r.stdout
 
 
-def send(order):
+def send(order, box="orders"):
     if not os.path.isdir(os.path.join(BOX, ".git")):
         raise SystemExit(f"انسخ المستودع الخاص أولًا: git clone https://github.com/abohasan66/my-paper-trades {BOX}")
     # المنصة تكتب trades.json في المستودع نفسه، فنبدأ دائمًا من آخر نسخة
@@ -74,7 +75,7 @@ def send(order):
     path = os.path.join(BOX, "orders.json")
     with open(path, encoding="utf-8") as f:
         book = json.load(f)
-    book["orders"] = book["orders"][-150:] + [order]
+    book[box] = book.get(box, [])[-150:] + [order]      # الإلغاءات في قائمة منفصلة، لأن نسخة قديمة من المنصة تقرؤها شراءً
     with open(path, "w", encoding="utf-8") as f:
         json.dump(book, f, ensure_ascii=False, indent=1)
     git("commit", "-qam", f"أمر وهمي {order['id']}")
@@ -96,20 +97,24 @@ def make(side, code, price, sec="live", pct=10, low=None, high=None, at=None):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("do", choices=["check", "buy", "sell"])
+    p.add_argument("do", choices=["check", "buy", "sell", "cancel"])
     p.add_argument("code")
-    p.add_argument("price", type=float)
+    p.add_argument("price", type=float, nargs="?", default=0)
     p.add_argument("day_high", type=float, nargs="?")
     p.add_argument("--sec", choices=["live", "close"], default="live")
     p.add_argument("--pct", type=float, default=10)
     p.add_argument("--min", type=float)
     p.add_argument("--max", type=float)
+    p.add_argument("--stop", help="رقم توصية المستشار، حتى لا تُرسل إن لم تصل إلى جواله بعد")
     p.add_argument("--at", help="وقت أمر ضاع، مثل 2026-12-30T09:55:00: يُنفذ بسعر ذلك الوقت. للأوامر التي ضاعت بخلل منا فقط")
     a = p.parse_args()
     names = pd.read_csv(data.ROOT + "/universe.csv", dtype={"code": str}, encoding="utf-8-sig").set_index("code")["name"]
     print(a.code, names.get(a.code, "ليس في القائمة النقية"))
     if a.do == "check":
         out = check(a.code, a.price, a.day_high or 0)
+    elif a.do == "cancel":
+        now = riyadh()
+        out = send({"id": f"{now}-cancel-{a.code}", "sec": a.sec, "code": a.code, "at": now, **({"stop": a.stop} if a.stop else {})}, "cancels")
     else:
         out = send(make(a.do, a.code, a.price, a.sec, a.pct, a.min, a.max, a.at))
     print(json.dumps(out, ensure_ascii=False, indent=1))

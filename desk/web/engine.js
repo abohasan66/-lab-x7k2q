@@ -165,6 +165,19 @@
     s.box = s.box.slice(-200);
     return n;
   }
+  // إلغاء طلبه صاحب المشروع في المحادثة: يزيل شراءً منتظرًا لم يُنفذ قبل وقت الإلغاء
+  function revoke(s, sec, list, days = []) {
+    s.box = s.box || []; let n = 0;
+    for (const x of list) {
+      if (x.sec !== sec || s.box.includes(x.id) || !(x.at >= s.created)) continue;
+      const filled = o => !o.limit && days.some(d => (d.s[o.code] || []).some(b => stamp(d.day, b[0]) >= o.at && stamp(d.day, b[0]) < x.at));
+      const hit = s.ord.filter(o => o.side === 'buy' && o.code === x.code && o.at <= x.at && !filled(o));
+      if (x.stop && !s.box.includes(x.stop) && !hit.length) s.box.push(x.stop);      // توصية لم تصل بعد إلى هذا الجهاز
+      s.box.push(x.id); n++; s.ord = s.ord.filter(o => !hit.includes(o));
+      if (hit.length) s.note.push({ t: x.at, code: x.code, m: 'أُلغي أمر الشراء بطلبك في المحادثة.' });
+    }
+    return n;
+  }
   // بطلب صاحب المشروع (2027-01-01) صارت المدة أسبوع تداول بدل يومين. مرة واحدة لكل محفظة، فلا نغيّر مدة يختارها بعدها
   function week(s) { if (s.wk) return; s.wk = 1; for (const x of [...s.ord, ...Object.values(s.pos)]) if (x.hold === 2) x.hold = WEEK; }
   // توصيات المستشار تُنفذ من رصيد صاحب المشروع نفسه، 10% لكل صفقة. book: { close, live }
@@ -205,6 +218,6 @@
 
   const score = h => ({ n: h.length, win: h.filter(x => x.pnl > 0).length, pnl: h.reduce((a, x) => a + x.pnl, 0), mean: h.length ? h.reduce((a, x) => a + x.ret, 0) / h.length : null });
 
-  const api = { FEE, WEEK, week, fresh, place, cancel, run, equity, levels, locked, free, selling, score, stamp, check, inbox, tidy, total, spare, autoOrders, waiting, auto, reason };
+  const api = { FEE, WEEK, week, fresh, place, cancel, run, equity, levels, locked, free, selling, score, stamp, check, inbox, tidy, total, spare, autoOrders, waiting, auto, reason, revoke };
   if (typeof module !== 'undefined') module.exports = api; else root.Desk = api;
 })(this);

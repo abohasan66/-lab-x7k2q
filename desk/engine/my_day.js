@@ -6,7 +6,7 @@ const ROOT = path.join(__dirname, '../..'), SITE = 'https://abohasan66.github.io
 const box = f => JSON.parse(execSync(`gh api repos/abohasan66/my-paper-trades/contents/${f} --jq .content | base64 -d`, { shell: '/bin/bash' }));
 const web = f => JSON.parse(execSync(`curl -sf --max-time 30 "${SITE}px/${f}?x=${Date.now()}"`, { maxBuffer: 1e9 }));
 const now = new Date(Date.now() + 108e5).toISOString().slice(0, 19), day = process.argv[2] || now.slice(0, 10);
-const t = box('trades.json'), orders = box('orders.json').orders, px = web('index.json'), book = t.book, way = t.way || 'fixed', auto = t.auto || { on: true, since: '' };
+const t = box('trades.json'), mail = box('orders.json'), orders = mail.orders, px = web('index.json'), book = t.book, way = t.way || 'fixed', auto = t.auto || { on: true, since: '' };
 // صفحة الموقع هي ما يراه جواله: السجل والأسماء منها، لا من الفرع
 const page = execSync(`curl -sf --max-time 60 "${SITE}trade.html?x=${Date.now()}"`, { maxBuffer: 1e9 }).toString(), data = JSON.parse(page.match(/<script type="application\/json" id="d">([\s\S]*?)<\/script>/)[1]);
 const S = data.stocks, name = c => S[c] ? S[c].n : c, mins = y => +y.slice(0, 2) * 60 + +y.slice(3, 5), hhmm = n => String(n / 60 | 0).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
@@ -20,7 +20,7 @@ function live() {                                // الاختيار نفسه ف
 }
 const list = auto.on ? D.autoOrders(data.advice.rows, live(), data.advice.low, data.advice.high).filter(x => x.at >= (auto.since || '')) : [];
 const from = [...Object.values(book).map(s => s.cursor ? s.cursor.day : s.created.slice(0, 10)), ...D.waiting(book, list).map(x => x.at.slice(0, 10))].sort()[0], days = px.days.filter(d => d >= from).map(get);
-for (const k in book) D.week(book[k]), D.inbox(book[k], k, orders, way, c => !!S[c], days);
+for (const k in book) D.week(book[k]), D.revoke(book[k], k, mail.cancels || [], days), D.inbox(book[k], k, orders, way, c => !!S[c], days);
 D.auto(book, list, way, c => !!S[c], days);
 for (const s of Object.values(book)) { D.run(s, days); D.tidy(s); }
 const n = x => x.toFixed(2), out = [`الآن ${now} · أسعار ${px.asof} · آخر نسخة من جواله ${t.at} · الشراء التلقائي ${auto.on ? 'يعمل' : 'متوقف'} · الطريقة ${way}`, `الرصيد ${n(D.total(book))} من ${book.close.start}`];

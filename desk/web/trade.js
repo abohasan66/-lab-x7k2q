@@ -56,6 +56,7 @@ async function fetchBox(days) {
     const g = await api('/contents/orders.json', link.key); if (g.status === 404) return true;
     if (g.status === 401 || g.status === 403) { link.bad = true; keep(); linkView(); return true; } if (!g.ok) return false;
     const j = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob((await g.json()).content.replace(/\s/g, '')), c => c.charCodeAt(0)))); let n = 0;
+    let off = 0; for (const k in book) off += Desk.revoke(book[k], k, j.cancels || [], days); if (off) { save(); toast('أُلغي أمر بطلبك في المحادثة.'); }
     for (const k in book) n += Desk.inbox(book[k], k, j.orders || [], way, c => !!S[c], days);
     if (n) { save(); toast(n === 1 ? 'وصل أمر وهمي من محادثتك مع كلود.' : 'وصلت ' + n + ' أوامر وهمية من محادثتك مع كلود.'); }
     return true;
