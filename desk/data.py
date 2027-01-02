@@ -63,11 +63,14 @@ def load(data_dir=None):
     market = (1 + rets.clip(-0.1, 0.1).mean(axis=1)).cumprod().to_frame("Close")
     market["OK"] = market.Close > market.Close.rolling(50).mean()
     market["LABEL"] = label(market.Close)
+    market["DOWN"] = (rets < 0).sum(axis=1) / rets.notna().sum(axis=1)      # نسبة الأسهم الهابطة اليوم
+    market["MEDCHG"] = rets.median(axis=1)
     frames = {}
     rank = pd.DataFrame({c: d.Close.pct_change(63, fill_method=None) for c, d in raw.items()}).rank(axis=1, pct=True)
     for code, df in raw.items():
         d = indicators(df[df.index.isin(market.index)])
         d["MKT_OK"] = market.OK.reindex(d.index)
+        d["DOWN"], d["MEDCHG"] = market.DOWN.reindex(d.index), market.MEDCHG.reindex(d.index)
         d["RSRANK"] = rank[code].reindex(d.index)
         frames[code] = d
     return frames, market
